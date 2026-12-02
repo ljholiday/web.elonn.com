@@ -1042,6 +1042,18 @@
             if (panel.object.format === 'drawing_surface') {
                 return [hostedSurface(panel.object)].concat(actionLinks(panel.object));
             }
+            // An interpreted web document opened directly as the panel's own root Object --
+            // world.elonn's Composer::incomingRootObjectId(): Find names its interpreted
+            // document as the Service result's root Object instead of placing it itself, so it
+            // now opens as the Object directly rather than only ever arriving as a member below
+            // (confirmed live: before this, panel.object here was always a thin wrapper and the
+            // document only ever showed up in documentMembers; the wrapper no longer exists, so
+            // isInterpretedDocument(panel.object) must be checked too, or the panel renders
+            // nothing at all). Renders identically to a document member, just as the panel's
+            // own content instead of one of several.
+            if (isInterpretedDocument(panel.object)) {
+                return [documentNode(panel.object, String(panel.region || ''))];
+            }
             // The Object's own Collections flow first (a conversation's replies, a browse's
             // grouped lists). Its member Objects appear as cards inside those Collections --
             // their actions are not dumped in the footer (a browse list would fill with every
