@@ -518,9 +518,15 @@
             order.push(objectId);
             topZ = Math.max(topZ, Number(panel.z || 0));
         });
-        if (state && state.workspacePanel) {
-            topZ = Math.max(topZ, Number(state.workspacePanel.z || 0));
-        }
+        // state.workspacePanel is NOT yet set at this point -- carryPanelSeed() runs as part of
+        // building the brand-new `state` object this very render pass assigns
+        // (state.workspacePanel is only set on the line right after), so state.workspacePanel is
+        // always undefined here and this check always silently no-ops. Read the persisted
+        // workspace panel directly instead: confirmed live, a fresh search brings the Results
+        // pane's z well above this function's 20 baseline (nextCarryZ()/bringCarryPanelForward),
+        // and a newly opened Object's panel -- seeded below with z relative to this topZ, never
+        // accounting for that -- rendered BEHIND the Results pane instead of in front of it.
+        topZ = Math.max(topZ, Number(loadWorkspacePanel().z || 0));
         // World lists the just-opened Object first in openedObjects (its carry Placement is
         // prepended), so lower index == more recently opened. On a cold load several opened
         // Objects seed here at once; the newest must land ON TOP, not behind an Object that
