@@ -543,6 +543,22 @@ $checks = [
         && str_contains($webRenderer, 'function documentList(node)')
         && str_contains($webRenderer, "document.createElement(node.ordered ? 'ol' : 'ul')")
         && str_contains($webRenderer, 'contentTreeNodes(Array.isArray(item && item.content) ? item.content : [])'),
+    // Any Object's own content.narration gets spoken through the browser's native Web Speech
+    // API, the same generic Runtime primitive androidxr.elonn.app's Narrator.kt speaks through
+    // the platform TextToSpeech -- not a Demo-specific feature. Pins that the hook actually runs
+    // on every fresh Dataset (replaceDataset(), not merely defined and unused), that it resolves
+    // a container's current subject the same way openedObjectBody() does rather than the
+    // container's own unchanging content, and that this Runtime does no text manipulation of its
+    // own (world.elonn's Composer::withSpokenNarration() already finishes the text for speech --
+    // speech_text preferred, text only as a fallback for narration predating that field).
+    'Any Object with its own content.narration is spoken aloud once, via the current subject, through the Web Speech API' => str_contains($webRuntime, 'function speechSynthesizer()')
+        && str_contains($webRuntime, 'window.speechSynthesis.speak(utterance)')
+        && str_contains($webRuntime, 'speakNarrationFor(state)')
+        && str_contains($webRuntime, "var subject = String(opened.subject || '');")
+        && str_contains($webRuntime, 'id === lastNarratedObjectId')
+        && str_contains($webRuntime, 'narration.speech_text || narration.text')
+        && !str_contains($webRuntime, 'Eh-lohn')
+        && !str_contains($webRuntime, 'Ee-lohn'),
     'Legacy runtime vocabulary is quarantined outside the new app' => !contains_any($template . $scripts . $readme, [
         'surface_runtime',
         'field_runtime',

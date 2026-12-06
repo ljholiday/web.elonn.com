@@ -14,6 +14,8 @@
     var queryInput = null;
     var voiceButton = null;
     var recognition = null;
+    var narrator = null;
+    var lastNarratedObjectId = '';
     var carryStorageKey = 'elonn.web.carry.panels.v1';
     var workspacePanelStorageKey = 'elonn.web.workspace.panel.v1';
     var uiStorageKey = 'elonn.web.runtime.ui.v1';
@@ -34,6 +36,7 @@
     authClient = runtime.AuthClient(root);
     renderer = runtime.WebRenderer(root);
     recognition = speechRecognition();
+    narrator = speechSynthesizer();
 
     renderer.status('Requesting World Dataset.', 'loading');
     renderer.render(runtime.SceneModel.loading());
@@ -498,6 +501,46 @@
         persistCarryPanels();
         persistLocalUiState();
         renderState();
+        speakNarrationFor(state);
+    }
+
+    /*
+     * Any Object's own content.narration gets spoken once, the moment it becomes the effective
+     * content of an opened Carry panel -- a generic Runtime primitive (the same category Android
+     * XR's Narrator.kt speaks through the platform TextToSpeech), not something keyed to any one
+     * Service. A container whose in-place step replaced its subject (Composer::
+     * navigatedSubject()) never changes its own id/content, so what is actually shown -- and
+     * narrated -- is its current subject when one is set, never the container's own unchanging
+     * content, exactly as openedObjectBody() (web-renderer.js) resolves it.
+     */
+    function speakNarrationFor(nextState) {
+        if (!narrator || !nextState) {
+            return;
+        }
+        var effectiveIds = (nextState.openedObjects || []).map(function (opened) {
+            var subject = String(opened.subject || '');
+            return subject !== '' ? subject : String(opened.id || '');
+        });
+        for (var i = 0; i < effectiveIds.length; i++) {
+            var id = effectiveIds[i];
+            if (id === lastNarratedObjectId) {
+                continue;
+            }
+            var object = (nextState.indexes && nextState.indexes.objects[id]) || null;
+            var narration = object && object.content && typeof object.content.narration === 'object'
+                ? object.content.narration
+                : null;
+            if (narration) {
+                // World (Composer::withSpokenNarration()) already finishes this text for speech
+                // -- speech_text is the same text with its one known TTS-pronunciation fix
+                // already applied; text itself (also what's shown on screen) is used only when
+                // a Service's narration predates that field.
+                var spokenText = String(narration.speech_text || narration.text || '');
+                narrator.speak(spokenText, String(narration.language || ''));
+                lastNarratedObjectId = id;
+                return;
+            }
+        }
     }
 
     /*
@@ -1236,5 +1279,39 @@
         };
 
         return instance;
+    }
+
+    /*
+     * Wraps the browser's native Web Speech API (window.speechSynthesis): narration is spoken
+     * through whatever voice the browser/OS already provides, not pre-recorded audio. A generic
+     * Runtime primitive -- any Object's own content.narration gets spoken when it appears
+     * (speakNarrationFor(), above), not something keyed to any one Service. speak() does no
+     * text manipulation of its own -- any pronunciation fix (e.g. "Elonn" read as "Ellen" by a
+     * common English voice) is World's job (world.elonn's Composer::withSpokenNarration()),
+     * already applied to whatever text speakNarrationFor() passes in.
+     *
+     * Whether a given browser/OS actually ships a working voice is not this Runtime's to
+     * guess at -- speechSynthesis.speak() on an engine with no voices installed fails silently
+     * (no error, no sound), the same real, expected possible outcome documented for Android XR's
+     * own Narrator.kt/TextToSpeech. Some browsers also require an initial member gesture before
+     * allowing speech; the first dispatch the member makes (a search, an Action) satisfies that
+     * on its own, same as this function needs no gesture tracking of its own.
+     */
+    function speechSynthesizer() {
+        if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+            return null;
+        }
+        return {
+            speak: function (text, language) {
+                if (text === '') {
+                    return;
+                }
+                var lang = language !== '' ? language : 'en-US';
+                var utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = lang;
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(utterance);
+            }
+        };
     }
 }());
