@@ -139,11 +139,12 @@ function sceneFrom(dataset, carryPanels) {
         {node: 'list', ordered: false, items: [{content: [{node: 'paragraph', text: 'Item one'}]}, {content: [{node: 'paragraph', text: 'Item two'}]}]},
         {node: 'media', kind: 'image', resource_or_object_ref: 'resource:doc:image:1', alt: 'A diagram'}
       ]},
-      resources: [], actions: [], relationships: []
+      resources: [], actions: [], relationships: [],
+      state: {depth: 0, history: []}
     }],
     resources: [{id: 'resource:doc:image:1', type: 'resource', content: {kind: 'image', source: 'https://img.example.com/diagram.jpg'}}],
     placements: [{id: 'placement:doc:carry', type: 'carry', content: {object: 'object:doc'}}],
-    context: {objects: {'object:doc': {title: 'A document', depth: 0, history: []}}, focus: {object_id: 'object:doc'}}
+    context: {focus: {object_id: 'object:doc'}}
   });
   const scene = sceneFrom(dataset, [{id: 'carry-panel:object:doc', objectId: 'object:doc', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}]);
   renderer.render(scene);
@@ -208,10 +209,11 @@ function sceneFrom(dataset, carryPanels) {
     objects: [{
       id: 'object:additive', type: 'test.object', title: 'Additive', name: '', summary: 'A real descriptive summary.', description: '',
       content: {body: [{node: 'paragraph', text: 'Real body text, distinct from the summary.'}]},
-      resources: [], actions: [], relationships: []
+      resources: [], actions: [], relationships: [],
+      state: {depth: 0, history: []}
     }],
     placements: [{id: 'placement:additive:carry', type: 'carry', content: {object: 'object:additive'}}],
-    context: {objects: {'object:additive': {title: 'Additive', depth: 0, history: []}}, focus: {object_id: 'object:additive'}}
+    context: {focus: {object_id: 'object:additive'}}
   });
   const scene = sceneFrom(dataset, [{id: 'carry-panel:object:additive', objectId: 'object:additive', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}]);
   renderer.render(scene);
@@ -223,9 +225,9 @@ function sceneFrom(dataset, carryPanels) {
     && content.textContent.indexOf('Real body text, distinct from the summary.') !== -1);
 }
 
-// Case 7: a Finding pulled onto Carry without being opened (no carry Placement, no
-// context.objects entry) shows its summary, thumbnail, and actions via carryFindingBody --
-// never the opened-panel's Collection/member machinery.
+// Case 7: a Finding pulled onto Carry without being opened (no carry Placement, no own
+// `state`) shows its summary, thumbnail, and actions via carryFindingBody -- never the
+// opened-panel's Collection/member machinery.
 {
   const dataset = baseDataset({
     id: 'dataset:world:carried-not-opened',
@@ -238,7 +240,7 @@ function sceneFrom(dataset, carryPanels) {
     // Object itself.
     actions: [{id: 'action:carried:open', type: 'open_object', target: 'object:carried', availability: {state: 'enabled', reason: ''}, content: {label: 'Open result', operation_invocation: {service: 'find.elonn', operation: 'find.open', object_id: 'https://example.com', payload: {}}}}],
     resources: [{id: 'resource:carried:thumb:1', type: 'resource', content: {kind: 'image', source: 'https://img.example.com/carried.jpg'}}]
-    // Deliberately no placements / context.objects entry: this Object is NOT opened.
+    // Deliberately no placements / own `state`: this Object is NOT opened.
   });
   const scene = sceneFrom(dataset, [{id: 'carry-panel:object:carried', objectId: 'object:carried', x: 0, y: 0, width: 280, height: 160, z: 1, collapsed: false}]);
   if (scene.carryPanels.length !== 1 || scene.carryPanels[0].opened !== false) {
@@ -261,12 +263,11 @@ function sceneFrom(dataset, carryPanels) {
 for (const title of ['Canonical media title', '']) {
   const dataset = baseDataset({
     objects: [
-      {id: 'object:container', type: 'test.object', title: 'Container', name: '', summary: '', description: '', content: {}},
+      {id: 'object:container', type: 'test.object', title: 'Container', name: '', summary: '', description: '', content: {}, state: {depth: 0, history: [], members: ['object:media']}},
       {id: 'object:media', type: 'video', title, name: 'Independent name', summary: '', description: 'Independent description',
        content: {title: 'Stale nested title', summary: 'Stale nested summary', name: 'Stale nested name', description: 'Stale nested description', source: 'https://example.com/movie.mp4', playback: 'native'}}
     ],
-    placements: [{id: 'placement:container', type: 'carry', content: {object: 'object:container'}}],
-    context: {objects: {'object:container': {title: 'Container', depth: 0, history: [], members: ['object:media']}}}
+    placements: [{id: 'placement:container', type: 'carry', content: {object: 'object:container'}}]
   });
   const parsed = runtime.DatasetParser.parse(dataset);
   const media = parsed.objects.find((object) => object.id === 'object:media');

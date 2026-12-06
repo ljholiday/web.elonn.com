@@ -224,13 +224,13 @@ if (mixedFindingsScene.findings.length !== 2) throw new Error('both interleaved 
 if (mixedFindingsScene.findings[0].kind !== 'object' || mixedFindingsScene.findings[0].object.id !== 'object:mixed-finding') throw new Error('the newer object-type Finding must render first, not be bucketed after collections');
 if (mixedFindingsScene.findings[1].kind !== 'collection' || mixedFindingsScene.findings[1].collection.id !== 'collection:findings') throw new Error('the older collection-type Finding must render second, in Dataset order');
 
-// An Object with a carry Placement is opened on Carry: it gets a context.objects entry and
+// An Object with a carry Placement is opened on Carry: it gets its own `state` and
 // world.back/close act on its id.
 const openedDataset = Object.assign({}, dataset, {
   id: 'dataset:world:opened',
+  objects: [{id: 'object:one', type: 'note', content: {name: 'One'}, state: {depth: 1, history: [{}], members: ['collection:one']}}],
   placements: [{id: 'placement:one:carry', type: 'carry', content: {object: 'object:one'}}],
   context: {
-    objects: {'object:one': {title: 'One', depth: 1, history: [{}], members: ['collection:one']}},
     focus: {object_id: 'object:one'}
   }
 });

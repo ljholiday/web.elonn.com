@@ -444,7 +444,7 @@ $checks = [
         && !str_contains($template, 'data-layer-zone="carry:main_content"')
         && !str_contains($template, 'data-layer-zone="carry:bottom_dock"')
         && str_contains($webRenderer, 'scene.findings')
-        && str_contains($scripts, 'context.objects')
+        && str_contains($scripts, 'state: objectState(object.state)')
         && str_contains($template, 'data-layer-zone="field:field"'),
     'Runtime carries continuity through local Dataset state' => str_contains($scripts, 'runtimeSessionId')
         && str_contains($scripts, 'dataset_id')

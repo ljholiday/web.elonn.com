@@ -87,12 +87,12 @@
     }
 
     /*
-     * One entry per Object opened on Carry: its carry Placement plus the per-Object navigation
-     * state World owns in context.objects (title, depth, and the ids of the content currently
-     * shown inside its container). Navigation history belongs to the Object (layout.md).
+     * One entry per Object opened on Carry: its carry Placement plus the depth and the ids of
+     * the content currently shown inside its container, read from the Object's own `state`
+     * (dev.elonn canonical/object.md, Structure). Navigation history belongs to the Object
+     * (layout.md) -- structurally, on this field, as well as conceptually.
      */
     function openedObjects(dataset, indexes) {
-        var nav = dataset.navigation && typeof dataset.navigation === 'object' ? dataset.navigation : {};
         var order = [];
         var seen = {};
         dataset.placements.filter(function (placement) {
@@ -107,18 +107,18 @@
         });
 
         return order.map(function (id) {
-            var entry = nav[id] && typeof nav[id] === 'object' ? nav[id] : {};
+            var entry = (indexes.objects[id] || {}).state || {};
             var members = Array.isArray(entry.members) ? entry.members.map(String) : [];
             var subject = String(entry.subject || '');
             return {
                 id: id,
-                title: common.text(entry.title, common.text((indexes.objects[id] || {}).title, '')),
+                title: common.text((indexes.objects[id] || {}).title, ''),
                 depth: Math.max(0, parseInt(entry.depth, 10) || 0),
                 collectionIds: unique(members.filter(function (m) { return !!indexes.collections[m]; })),
                 objectIds: unique(members.filter(function (m) { return !!indexes.objects[m] && m !== id; })),
                 subject: indexes.objects[subject] ? subject : '',
                 // The semantic region focused within this container's document content, or ''
-                // for its region list -- World's own state (dataset.navigation[id].region).
+                // for its region list -- World's own state (the Object's own state.region).
                 region: String(entry.region || '')
             };
         });

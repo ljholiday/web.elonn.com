@@ -1068,9 +1068,10 @@
             var members = Array.isArray(panel.memberObjects) ? panel.memberObjects : [];
             var documentMembers = members.filter(isInterpretedDocument);
             if (documentMembers.length > 0) {
-                // Which region is focused is World's own state (context.objects[id].region --
-                // dev.elonn canonical/context.md, Recognized detail: region focus), carried here
-                // as panel.region. The runtime reads it; it does not track a region focus itself.
+                // Which region is focused is World's own state (the container's own
+                // state.region -- dev.elonn canonical/context.md, Recognized detail: region
+                // focus), carried here as panel.region. The runtime reads it; it does not track
+                // a region focus itself.
                 var focusedRegion = String(panel.region || '');
                 return documentMembers.map(function (member) {
                     return documentNode(member, focusedRegion);
@@ -1150,8 +1151,8 @@
          * A freshly opened or freshly followed-to document always presents its region list
          * first (canonical/html.md, Region navigation) -- never straight to a region's content,
          * regardless of how the member got here. `focusedRegion` is World's own state for this
-         * container (context.objects[id].region, dev.elonn canonical/context.md), passed down
-         * from openedObjectBody as panel.region -- the runtime reads it, it does not decide or
+         * container (the container's own state.region, dev.elonn canonical/context.md), passed
+         * down from openedObjectBody as panel.region -- the runtime reads it, it does not decide or
          * remember which region is shown. Focusing a region displays it within this same
          * article; the panel's ordinary back control (present once its depth > 0 -- focusing a
          * region is a real World Dataset navigation step) returns to the list.

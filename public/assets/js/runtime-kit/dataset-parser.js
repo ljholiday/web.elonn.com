@@ -42,7 +42,6 @@
                 placements: this.placements(dataset),
                 findings: this.findings(dataset),
                 errors: this.errors(dataset),
-                navigation: this.navigation(dataset),
                 focus: this.focus(dataset),
                 context: dataset.context && typeof dataset.context === 'object' ? dataset.context : {}
             };
@@ -96,7 +95,8 @@
                     permissions: permissions,
                     availability: availability(object.availability || content.availability),
                     resourceIds: idsFrom(object.resources || content.resources || []),
-                    metadata: Object.assign({}, metadata, content)
+                    metadata: Object.assign({}, metadata, content),
+                    state: objectState(object.state)
                 };
             }).filter(hasId);
         },
@@ -216,32 +216,6 @@
             });
         },
 
-        /*
-         * context.objects: per-Object navigation state World owns for each Object opened on
-         * Carry (see dev.elonn canonical/layout.md). title + depth drive the panel title bar;
-         * members lists the ids of the content currently shown inside that Object's container;
-         * subject is the one member the container has navigated into (or ''); region is the
-         * semantic region (canonical/html.md) currently focused within an interpreted document
-         * member, or '' for its region list (canonical/context.md, Recognized detail: region
-         * focus). Both subject and region are World's own state -- the runtime reads them.
-         */
-        navigation: function (dataset) {
-            var context = dataset.context && typeof dataset.context === 'object' ? dataset.context : {};
-            var objects = context.objects && typeof context.objects === 'object' && !Array.isArray(context.objects) ? context.objects : {};
-            var parsed = {};
-            Object.keys(objects).forEach(function (objectId) {
-                var entry = objects[objectId] && typeof objects[objectId] === 'object' ? objects[objectId] : {};
-                parsed[String(objectId)] = {
-                    title: common.text(entry.title, ''),
-                    depth: Math.max(0, parseInt(entry.depth, 10) || 0),
-                    members: (Array.isArray(entry.members) ? entry.members : []).map(String).filter(Boolean),
-                    subject: common.text(entry.subject, ''),
-                    region: common.text(entry.region, '')
-                };
-            });
-            return parsed;
-        },
-
         errors: function (dataset) {
             return dataset.errors.filter(isObject).map(function (error) {
                 return {
@@ -254,6 +228,27 @@
             });
         }
     };
+
+    /*
+     * An Object's own `state` (dev.elonn canonical/object.md, Structure): present once World
+     * has opened this Object on Carry, null until then. depth drives the panel's back control;
+     * members lists the ids of the content currently shown inside this Object's container;
+     * subject is the one member the container has navigated into (or ''); region is the
+     * semantic region (canonical/html.md) currently focused within an interpreted document
+     * member, or '' for its region list (canonical/context.md, Recognized detail: region
+     * focus). Both subject and region are World's own state -- the runtime reads them.
+     */
+    function objectState(value) {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+            return null;
+        }
+        return {
+            depth: Math.max(0, parseInt(value.depth, 10) || 0),
+            members: (Array.isArray(value.members) ? value.members : []).map(String).filter(Boolean),
+            subject: common.text(value.subject, ''),
+            region: common.text(value.region, '')
+        };
+    }
 
     function availability(value) {
         var source = value && typeof value === 'object' ? value : {};
