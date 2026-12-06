@@ -1057,11 +1057,15 @@
             // The Object's own Collections flow first (a conversation's replies, a browse's
             // grouped lists). Its member Objects appear as cards inside those Collections --
             // their actions are not dumped in the footer (a browse list would fill with every
-            // row's reply/mute/leave). The exception: a container World marks as navigated
-            // INTO one member Object (a conversation opened from a list) -- panel.subject --
-            // shows that Object's messages Collection inside it, so its own actions (its reply
-            // form) belong here too. The runtime reads panel.subject; it does not match ids.
-            // An interpreted web document (Find's find.open result) renders as the document:
+            // row's reply/mute/leave). Two different things panel.subject can mean (World-owned;
+            // the runtime reads it, it does not match ids itself): a member ADDED alongside
+            // Collections/media the container still shows (a conversation opened from a list,
+            // focused on one reply) -- that member's own actions join the container's own,
+            // further below; or a member that REPLACES the container's content entirely
+            // (Composer::navigateInPlace()'s `$isReplace`, e.g. Demo's demo.advance/demo.back) --
+            // handled in the plain-content fallback below instead, since there is no document/
+            // media/Collection to tell the two apart by. An interpreted web document (Find's
+            // find.open result) renders as the document:
             // its structured content tree, with in-document links navigating in place. When a
             // document member is present it IS the body; a standalone video member renders
             // only when no document claims it.
@@ -1084,15 +1088,26 @@
             var mediaNodes = mediaMembers.map(mediaObjectNode);
 
             var contentNodes = collections(panel.collections || [], 'object');
-            var actionNodes = actionLinks(panel.object);
             var subject = String(panel.subject || '');
+            var subjectMember = null;
             if (subject !== '') {
                 members.forEach(function (member) {
                     if (String(member.id || '') === subject) {
-                        actionLinks(member).forEach(function (node) {
-                            actionNodes.push(node);
-                        });
+                        subjectMember = member;
                     }
+                });
+            }
+            var actionNodes = actionLinks(panel.object);
+            if (subjectMember && (mediaNodes.length > 0 || contentNodes.length > 0)) {
+                // A member ADDED alongside Collections/media the container itself still shows
+                // (a conversation opened from a list, focused on one reply): the container's own
+                // actions (mute/leave) stay relevant alongside the subject's own (its reply
+                // form) -- see the comment above documentMembers. The plain-fallback case right
+                // below (no document/media/Collection at all -- a real content REPLACEMENT,
+                // Composer::navigateInPlace()'s `$isReplace`, e.g. Demo's demo.advance/
+                // demo.back) is handled on its own there instead, never both.
+                actionLinks(subjectMember).forEach(function (node) {
+                    actionNodes.push(node);
                 });
             }
             // Whether this Object has real content to show is its own question, answered
@@ -1122,14 +1137,24 @@
             // fixed at the source -- never a reason for a Runtime to guess and suppress.)
             var bodyNodes = mediaNodes.concat(contentNodes);
             if (bodyNodes.length === 0) {
-                var summaryText = common.text(panel.object.summary, '');
+                // No document/media/Collection claimed the body: a real content REPLACEMENT
+                // (Composer::navigateInPlace()'s `$isReplace` -- the Service's own declared
+                // root_object, not a member added alongside the old content; Demo's
+                // demo.advance/demo.back is the canonical example). The subject's own
+                // summary/body/actions ARE the panel's content now; the container's are the
+                // now-superseded content this step replaced, not a second thing to also show.
+                var bodyObject = subjectMember || panel.object;
+                if (subjectMember) {
+                    actionNodes = actionLinks(subjectMember);
+                }
+                var summaryText = common.text(bodyObject.summary, '');
                 if (summaryText !== '') {
                     var summaryNode = document.createElement('p');
                     summaryNode.className = 'carry-object-panel__summary';
                     summaryNode.textContent = summaryText;
                     bodyNodes.push(summaryNode);
                 }
-                var ownBody = canonicalBodyNodes(panel.object);
+                var ownBody = canonicalBodyNodes(bodyObject);
                 if (ownBody) {
                     bodyNodes = bodyNodes.concat(ownBody);
                 }

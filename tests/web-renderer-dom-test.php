@@ -258,6 +258,51 @@ function sceneFrom(dataset, carryPanels) {
     && content.querySelector('.object-decomposition') === null);
 }
 
+// Case 8: an in-place navigation step that REPLACES the container's content (Composer::
+// navigateInPlace()'s `$isReplace` -- Demo's demo.advance/demo.back is the canonical example:
+// every beat is its own Object id, with its own fresh summary/actions, and the container's own
+// summary/actions are the now-superseded content this step replaced, never still shown
+// alongside it). REGRESSION, found live on web.elonn.local: the panel kept showing the
+// container's original, stale summary and actions forever, with the subject's fresh actions
+// merely added alongside -- two Back/Next button sets, one of them permanently stuck on the
+// very first beat, and the visible text never advancing past the opening beat either.
+{
+  const dataset = baseDataset({
+    id: 'dataset:world:replace-subject',
+    objects: [
+      {
+        id: 'object:container', type: 'demo.presentation', title: 'Guided Walkthrough', name: '', summary: 'Welcome to Elonn. Stale first beat.', description: '',
+        content: {}, resources: [], actions: [], relationships: [],
+        state: {depth: 1, history: [[]], members: ['object:subject'], subject: 'object:subject', region: ''}
+      },
+      {
+        id: 'object:subject', type: 'demo.beat', title: 'Guided Walkthrough', name: '', summary: 'The second beat -- this should be what shows.', description: '',
+        content: {}, resources: [], actions: [], relationships: []
+      }
+    ],
+    actions: [
+      {id: 'action:container:back', type: 'action', target: 'object:container', availability: {state: 'disabled', reason: 'This is the first beat.'}, content: {label: 'Back (stale)'}},
+      {id: 'action:container:next', type: 'action', target: 'object:container', availability: {state: 'enabled', reason: ''}, content: {label: 'Next (stale)', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:container', payload: {}}}},
+      {id: 'action:subject:back', type: 'action', target: 'object:subject', availability: {state: 'enabled', reason: ''}, content: {label: 'Back', operation_invocation: {service: 'demo.elonn', operation: 'demo.back', object_id: 'object:subject', payload: {}}}},
+      {id: 'action:subject:next', type: 'action', target: 'object:subject', availability: {state: 'enabled', reason: ''}, content: {label: 'Next', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:subject', payload: {}}}}
+    ],
+    placements: [{id: 'placement:container:carry', type: 'carry', content: {object: 'object:container'}}],
+    context: {focus: {object_id: 'object:container'}}
+  });
+  const scene = sceneFrom(dataset, [{id: 'carry-panel:object:container', objectId: 'object:container', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}]);
+  renderer.render(scene);
+  const panel = rootEl.querySelector('[data-carry-panel-id="carry-panel:object:container"]');
+  const content = panel ? panel.querySelector('.carry-object-panel__content') : null;
+  check('Case 8 -- a content-replacing subject (Demo\'s demo.advance/demo.back) shows the subject\'s own summary and actions, never the container\'s now-superseded ones',
+    !!content
+    && content.textContent.indexOf('The second beat -- this should be what shows.') !== -1
+    && content.textContent.indexOf('Welcome to Elonn. Stale first beat.') === -1
+    && /Back(?!\s*\(stale\))/.test(content.textContent)
+    && /Next(?!\s*\(stale\))/.test(content.textContent)
+    && content.textContent.indexOf('Back (stale)') === -1
+    && content.textContent.indexOf('Next (stale)') === -1);
+}
+
 // Canonical text remains independent even when stale nested fields are present.
 // Exercise the promoted-media rendering path, which formerly preferred content.title.
 for (const title of ['Canonical media title', '']) {

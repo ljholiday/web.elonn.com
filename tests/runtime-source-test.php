@@ -520,7 +520,7 @@ $checks = [
     // summary text. Pins both that the helper exists and that it is actually consulted in
     // the fallback path, not merely defined and unused.
     'Opened Object body renders its own canonical content.body generically before falling back to summary' => str_contains($webRenderer, 'function canonicalBodyNodes(object)')
-        && str_contains($webRenderer, 'var ownBody = canonicalBodyNodes(panel.object);')
+        && str_contains($webRenderer, 'var ownBody = canonicalBodyNodes(bodyObject);')
         && str_contains($webRenderer, 'bodyNodes = bodyNodes.concat(ownBody);'),
     // decision.summary_is_descriptive_not_a_content_excerpt_20261024: summary and body are
     // independent canonical fields (object.md, Content body) and always both render when both
@@ -531,7 +531,7 @@ $checks = [
     // permanent Runtime logic.)
     "An opened Object's summary always renders alongside its own content.body, never suppressed by body's mere presence or its own real text" =>
         !str_contains($webRenderer, 'ownBodyHasText')
-        && str_contains($webRenderer, 'var ownBody = canonicalBodyNodes(panel.object);')
+        && str_contains($webRenderer, 'var ownBody = canonicalBodyNodes(bodyObject);')
         && str_contains($webRenderer, "if (summaryText !== '') {\n                    var summaryNode = document.createElement('p');"),
     // World dataset refactor step 9 (Runtime completion): contentTreeNodes() covers the
     // full canonical content-node vocabulary (object.md, Content body) -- group and list
