@@ -25,6 +25,16 @@
         // focused Object's own narrower `resources[]` ref list (dev.elonn canonical/
         // object.md, Content body; the same resolution Unity/AndroidXR already do).
         var resourcesById = {};
+        // Media nodes already autoplayed this session (dev.elonn canonical/object.md,
+        // Behavior -- Trigger semantics): this renderer rebuilds a panel's DOM from scratch
+        // on every render, so a fresh <video>/<audio> element exists every time regardless
+        // of whether behavior.autoplay's own resolved value actually changed. Keyed by the
+        // referenced Resource/Object id (a node's resource_or_object_ref, object.md, Content
+        // body) -- more stable than this node's own position, and this Runtime's own choice
+        // of practical correlation key (object.md, Behavior: "a Runtime implementation
+        // heuristic, not a canonical guarantee"). Persists for the renderer's lifetime so a
+        // later, unrelated redraw never restarts playback for an unchanged request.
+        var autoplayedMediaKeys = {};
 
         function status(message, state) {
             if (!nodes.status) {
@@ -1318,6 +1328,24 @@
             return layout === 'row' ? baseClass + ' ' + baseClass + '--row' : baseClass;
         }
 
+        /*
+         * A content node's optional `presentation.color` (dev.elonn canonical/object.md,
+         * Content presentation) -- an explicit RGB/RGBA hex string World has already
+         * validated; this Runtime applies it as the element's own text color, nothing more.
+         * Checked defensively rather than trusted blindly: World's own validation
+         * (world.elonn's Composer::sanitizedPresentation()) already drops anything
+         * malformed, but a Runtime never assumes an upstream guarantee it can cheaply verify
+         * itself. Applies uniformly to any element contentTreeNodes() produces -- `color` may
+         * appear on any node, not just a particular kind.
+         */
+        function applyPresentationColor(element, node) {
+            var presentation = node && typeof node.presentation === 'object' ? node.presentation : null;
+            var color = presentation ? presentation.color : null;
+            if (element && typeof color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(color)) {
+                element.style.color = color;
+            }
+        }
+
         function contentTreeNodes(treeNodes, object) {
             var out = [];
             (Array.isArray(treeNodes) ? treeNodes : []).forEach(function (node) {
@@ -1325,38 +1353,33 @@
                     return;
                 }
                 var kind = String(node.node || '');
+                var element = null;
                 if (kind === 'heading') {
                     var level = Math.min(6, Math.max(1, Number(node.level || 2) + 2));
                     var heading = document.createElement('h' + level);
                     heading.className = 'web-document__heading';
                     heading.appendChild(document.createTextNode(common.text(node.text, '')));
-                    out.push(heading);
+                    element = heading;
                 } else if (kind === 'paragraph') {
-                    out.push(documentParagraph(node));
+                    element = documentParagraph(node);
                 } else if (kind === 'section') {
                     var section = document.createElement('section');
                     section.className = presentationLayoutClass('web-document__section', node);
                     contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
                         section.appendChild(child);
                     });
-                    out.push(section);
+                    element = section;
                 } else if (kind === 'media') {
-                    var media = documentMedia(node);
-                    if (media) {
-                        out.push(media);
-                    }
+                    element = documentMedia(node);
                 } else if (kind === 'group') {
                     var group = document.createElement('div');
                     group.className = presentationLayoutClass('web-document__group', node);
                     contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
                         group.appendChild(child);
                     });
-                    out.push(group);
+                    element = group;
                 } else if (kind === 'list') {
-                    var list = documentList(node, object);
-                    if (list) {
-                        out.push(list);
-                    }
+                    element = documentList(node, object);
                 } else if (kind === 'action') {
                     // action.md, Containment; object.md, Actions not placed in body: references
                     // one entry in the same Object's own `actions` by id -- rendered exactly
@@ -1364,10 +1387,11 @@
                     // every Action is referenced somewhere; a reference that still fails to
                     // resolve renders nothing, the same as an unresolved `media` reference,
                     // rather than guessing.
-                    var actionElement = object ? actionBodyNode(object, node.action_id) : null;
-                    if (actionElement) {
-                        out.push(actionElement);
-                    }
+                    element = object ? actionBodyNode(object, node.action_id) : null;
+                }
+                if (element) {
+                    applyPresentationColor(element, node);
+                    out.push(element);
                 }
             });
             return out;
@@ -1483,11 +1507,59 @@
                     element.src = source;
                     element.controls = true;
                     element.preload = 'none';
+                    applyMediaBehavior(element, node);
                     return element;
                 }
                 return embedFrame(source, node.aspect);
             }
             return null;
+        }
+
+        /*
+         * A `media` node's own `behavior.loop`/`behavior.autoplay` (dev.elonn canonical/
+         * object.md, Behavior) on its real <video>/<audio> element. `loop` is a sustained
+         * configuration, reapplied every render with no tracking needed -- setting it to the
+         * same value repeatedly has no side effect. `autoplay` is a one-shot trigger (Trigger
+         * semantics, same section): this element is freshly created on every render
+         * regardless, so autoplayedMediaKeys (declared above) remembers which referenced
+         * media this Runtime has already started, and only sets `.autoplay`/calls `.play()`
+         * on a genuine transition -- an already-triggered request redraws paused, with its
+         * native controls still available, rather than restarting playback on every unrelated
+         * redraw. A request this Runtime does not honor (autoplay blocked by platform policy,
+         * or simply not yet triggered) still leaves a fully controllable player -- never a
+         * broken or missing one.
+         */
+        function applyMediaBehavior(element, node) {
+            var behavior = node && typeof node.behavior === 'object' ? node.behavior : null;
+            if (!behavior) {
+                return;
+            }
+            element.loop = behavior.loop === true;
+            if (behavior.autoplay !== true) {
+                return;
+            }
+            var key = String(node.resource_or_object_ref || '');
+            if (key === '' || autoplayedMediaKeys[key]) {
+                return;
+            }
+            autoplayedMediaKeys[key] = true;
+            element.autoplay = true;
+            element.muted = true;
+            try {
+                // Autoplay blocked by platform policy (no member gesture yet, muted-only
+                // allowed, etc.) is a real, expected possible outcome, not an error to
+                // surface -- the player is already left fully controllable above. A modern
+                // browser's play() returns a rejected Promise for this; an older one returns
+                // undefined synchronously; either is handled the same way here.
+                var playResult = element.play ? element.play() : null;
+                if (playResult && typeof playResult.catch === 'function') {
+                    playResult.catch(function () {});
+                }
+            } catch (error) {
+                // Some environments (a platform with no media pipeline at all) throw
+                // synchronously instead of rejecting -- still not a reason to surface an
+                // error for an optional, best-effort behavior request.
+            }
         }
 
         /*

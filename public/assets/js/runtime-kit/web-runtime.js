@@ -16,6 +16,7 @@
     var recognition = null;
     var narrator = null;
     var lastNarratedObjectId = '';
+    var spokenBehaviorKeys = {};
     var carryStorageKey = 'elonn.web.carry.panels.v1';
     var workspacePanelStorageKey = 'elonn.web.workspace.panel.v1';
     var uiStorageKey = 'elonn.web.runtime.ui.v1';
@@ -502,6 +503,7 @@
         persistLocalUiState();
         renderState();
         speakNarrationFor(state);
+        speakContentBehaviorsFor(state);
     }
 
     /*
@@ -541,6 +543,63 @@
                 return;
             }
         }
+    }
+
+    /*
+     * A content.body node's own `behavior.speech` request (dev.elonn canonical/object.md,
+     * Behavior) -- distinct from an Object's own content.narration above: this is a
+     * node-level request any Service may make on any text-bearing node, not a single
+     * Object-level narration. Fires on transition, never on presence (Trigger semantics,
+     * same section): keyed by the containing Object's id together with the node's own text,
+     * so redelivering the same resolved Dataset -- a refresh, an unrelated sibling update --
+     * never speaks the same text twice. A node's text changing, or the same text appearing on
+     * a newly opened Object, is treated as a new request. This Runtime has no stable id for a
+     * content.body node (object.md, Content body -- only independently promoted content is
+     * given one), so text is the practical correlation key here, alongside the Object id;
+     * two sibling nodes with identical text on the same Object are treated as one request,
+     * an accepted edge case rather than a reason to invent node ids speculatively.
+     */
+    function speakContentBehaviorsFor(nextState) {
+        if (!narrator || !nextState) {
+            return;
+        }
+        var effectiveIds = (nextState.openedObjects || []).map(function (opened) {
+            var subject = String(opened.subject || '');
+            return subject !== '' ? subject : String(opened.id || '');
+        });
+        effectiveIds.forEach(function (id) {
+            var object = (nextState.indexes && nextState.indexes.objects[id]) || null;
+            var body = object && object.content && Array.isArray(object.content.body) ? object.content.body : [];
+            speakBehaviorNodesIn(body, id);
+        });
+    }
+
+    function speakBehaviorNodesIn(nodes, objectId) {
+        (Array.isArray(nodes) ? nodes : []).forEach(function (node) {
+            if (!node || typeof node !== 'object') {
+                return;
+            }
+            var behavior = node.behavior && typeof node.behavior === 'object' ? node.behavior : null;
+            var text = String(node.text || '');
+            if (behavior && behavior.speech === true && text !== '') {
+                var key = objectId + '#speech#' + text;
+                if (!spokenBehaviorKeys[key]) {
+                    spokenBehaviorKeys[key] = true;
+                    narrator.speak(text, '');
+                }
+            }
+            var kind = String(node.node || '');
+            if ((kind === 'group' || kind === 'section') && Array.isArray(node.content)) {
+                speakBehaviorNodesIn(node.content, objectId);
+            }
+            if (kind === 'list' && Array.isArray(node.items)) {
+                node.items.forEach(function (item) {
+                    if (item && Array.isArray(item.content)) {
+                        speakBehaviorNodesIn(item.content, objectId);
+                    }
+                });
+            }
+        });
     }
 
     /*

@@ -575,6 +575,29 @@ $checks = [
         && str_contains($webRuntime, 'narration.speech_text || narration.text')
         && !str_contains($webRuntime, 'Eh-lohn')
         && !str_contains($webRuntime, 'Ee-lohn'),
+    // A content.body node's own behavior.speech (dev.elonn canonical/object.md, Behavior) --
+    // distinct from content.narration above: a node-level request any Service may make, not
+    // one Object-level narration. Pins that it reuses the same narrator/speechSynthesis
+    // wrapper rather than a second one, resolves the same current-subject object narration
+    // already does, and fires on transition (keyed by object id + node text) rather than on
+    // every redelivery of an unchanged resolved Dataset.
+    "A content.body node's own behavior.speech is spoken once per (Object, text), on transition, through the same Web Speech API wrapper content.narration uses" =>
+        str_contains($webRuntime, 'function speakContentBehaviorsFor(nextState)')
+        && str_contains($webRuntime, 'speakContentBehaviorsFor(state)')
+        && str_contains($webRuntime, 'function speakBehaviorNodesIn(nodes, objectId)')
+        && str_contains($webRuntime, "behavior.speech === true")
+        && str_contains($webRuntime, "var key = objectId + '#speech#' + text;")
+        && str_contains($webRuntime, 'if (!spokenBehaviorKeys[key]) {'),
+    // A media content node's own behavior.autoplay/loop (dev.elonn canonical/object.md,
+    // Behavior). Pins that autoplay is tracked per referenced Resource/Object id so a fresh
+    // render of the same still-true request never restarts playback, and that loop is simply
+    // reapplied every render with no such tracking (idempotent, no retrigger risk).
+    'A media node\'s own behavior.autoplay fires once per referenced media on transition; behavior.loop is reapplied every render with no tracking needed' =>
+        str_contains($webRenderer, 'function applyMediaBehavior(element, node)')
+        && str_contains($webRenderer, 'element.loop = behavior.loop === true;')
+        && str_contains($webRenderer, 'if (key === \'\' || autoplayedMediaKeys[key]) {')
+        && str_contains($webRenderer, 'autoplayedMediaKeys[key] = true;')
+        && str_contains($webRenderer, 'applyMediaBehavior(element, node);'),
     'Legacy runtime vocabulary is quarantined outside the new app' => !contains_any($template . $scripts . $readme, [
         'surface_runtime',
         'field_runtime',

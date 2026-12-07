@@ -45,6 +45,13 @@ context.Intl = {
     return {resolvedOptions: function () { return {timeZone: 'America/Los_Angeles'}; }};
   }
 };
+// jsdom has no real media pipeline: HTMLMediaElement.prototype.play() reports "not
+// implemented" through the virtual console rather than rejecting, unlike a real browser.
+// Stubbed here, in the test harness only, so Case 11's behavior.autoplay exercises the exact
+// same code path a real browser does (a resolved Promise) instead of this environment gap.
+if (context.window.HTMLMediaElement) {
+  context.window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
+}
 
 ['common.js', 'world-client.js', 'dataset-parser.js', 'state-indexer.js', 'scene-model.js', 'web-renderer.js'].forEach((file) => {
   vm.runInContext(fs.readFileSync(`${root}/public/assets/js/runtime-kit/${file}`, 'utf8'), context, {filename: file});
@@ -351,6 +358,73 @@ function sceneFrom(dataset, carryPanels) {
     && /Next/.test(rowGroups[0].textContent)
     && plainGroups.length === 1
     && /unrelated column group/.test(plainGroups[0].textContent));
+}
+
+// Case 10: a content node's own presentation.color (dev.elonn canonical/object.md, Content
+// presentation) applies as this Runtime's own text color, on any node kind -- a heading here,
+// a plain paragraph alongside it with no presentation opinion at all, left untouched.
+{
+  const dataset = baseDataset({
+    id: 'dataset:world:presentation-color',
+    objects: [
+      {
+        id: 'object:colored', type: 'test.object', title: 'Colored', name: '', summary: '', description: '',
+        content: {body: [
+          {node: 'heading', level: 1, text: 'A colored heading', presentation: {color: '#336699'}},
+          {node: 'paragraph', text: 'Plain text with no color opinion.'}
+        ]}, resources: [], relationships: [], actions: []
+      }
+    ],
+    placements: [{id: 'placement:colored:carry', type: 'carry', content: {object: 'object:colored'}}],
+    context: {focus: {object_id: 'object:colored'}}
+  });
+  const scene = sceneFrom(dataset, [{id: 'carry-panel:object:colored', objectId: 'object:colored', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}]);
+  renderer.render(scene);
+  const panel = rootEl.querySelector('[data-carry-panel-id="carry-panel:object:colored"]');
+  const content = panel ? panel.querySelector('.carry-object-panel__content') : null;
+  const heading = content ? content.querySelector('.web-document__heading') : null;
+  const paragraph = content ? content.querySelector('.web-document__p') : null;
+  check('Case 10 -- a node\'s presentation.color applies as its own text color, leaving an adjacent node with no presentation opinion unstyled',
+    !!heading && !!paragraph
+    && heading.style.color !== ''
+    && paragraph.style.color === '');
+}
+
+// Case 11: a media node's own behavior.autoplay/loop (dev.elonn canonical/object.md,
+// Behavior). loop is reapplied every render; autoplay fires once per referenced media -- a
+// second render of the identical, still-true request must not restart it (Trigger semantics).
+{
+  const dataset = baseDataset({
+    id: 'dataset:world:media-behavior',
+    objects: [
+      {
+        id: 'object:clip', type: 'test.object', title: 'Clip', name: '', summary: '', description: '',
+        content: {body: [
+          {node: 'media', kind: 'video', resource_or_object_ref: 'resource:clip:1', playback: 'native', behavior: {autoplay: true, loop: true}}
+        ]}, resources: [], relationships: [], actions: []
+      }
+    ],
+    resources: [{id: 'resource:clip:1', type: 'resource', content: {kind: 'video', source: 'https://media.example.com/clip.mp4'}}],
+    placements: [{id: 'placement:clip:carry', type: 'carry', content: {object: 'object:clip'}}],
+    context: {focus: {object_id: 'object:clip'}}
+  });
+  const panelScene = () => sceneFrom(dataset, [{id: 'carry-panel:object:clip', objectId: 'object:clip', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}]);
+  renderer.render(panelScene());
+  let panel = rootEl.querySelector('[data-carry-panel-id="carry-panel:object:clip"]');
+  let video = panel ? panel.querySelector('.web-video__native') : null;
+  const firstAutoplay = video ? video.autoplay : null;
+  const firstLoop = video ? video.loop : null;
+  // Re-render the identical, unchanged Dataset -- the renderer rebuilds this panel's DOM from
+  // scratch either way, so a fresh <video> element exists again regardless; re-query rootEl
+  // rather than reuse the first render's (possibly now-detached) panel/video references.
+  renderer.render(panelScene());
+  panel = rootEl.querySelector('[data-carry-panel-id="carry-panel:object:clip"]');
+  video = panel ? panel.querySelector('.web-video__native') : null;
+  const secondAutoplay = video ? video.autoplay : null;
+  const secondLoop = video ? video.loop : null;
+  check('Case 11 -- a media node\'s behavior.loop is true on every render; behavior.autoplay is true the first time only, not retriggered on an unchanged redraw',
+    firstAutoplay === true && firstLoop === true
+    && secondAutoplay === false && secondLoop === true);
 }
 
 // Canonical text remains independent even when stale nested fields are present.
