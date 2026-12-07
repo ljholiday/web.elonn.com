@@ -308,6 +308,51 @@ function sceneFrom(dataset, carryPanels) {
     && content.textContent.indexOf('Next (stale)') === -1);
 }
 
+// Case 9: a group content node's own presentation.layout (dev.elonn canonical/object.md,
+// Content presentation) -- Demo's own Back/Next group is the live case this generalizes
+// (demo.elonn.local DemoController::beatDataset()). `row` renders both actions inside one
+// flex-row element; a group with no `presentation` at all keeps this Runtime's own column
+// default and must not pick up the row modifier.
+{
+  const dataset = baseDataset({
+    id: 'dataset:world:group-presentation-layout',
+    objects: [
+      {
+        id: 'object:beat', type: 'demo.presentation', title: 'Guided Walkthrough', name: '', summary: '', description: '',
+        content: {body: [
+          {node: 'group', presentation: {layout: 'row'}, content: [
+            {node: 'action', action_id: 'action:beat:back'},
+            {node: 'action', action_id: 'action:beat:next'}
+          ]},
+          {node: 'group', content: [
+            {node: 'paragraph', text: 'An unrelated column group, unaffected by the row above.'}
+          ]},
+          {node: 'paragraph', text: 'Welcome to Elonn.'}
+        ]}, resources: [], relationships: [],
+        actions: [
+          {id: 'action:beat:back', type: 'action', availability: {state: 'disabled', reason: 'This is the first beat.'}, content: {label: 'Back'}},
+          {id: 'action:beat:next', type: 'action', availability: {state: 'enabled', reason: ''}, content: {label: 'Next', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:beat', payload: {}}}}
+        ]
+      }
+    ],
+    placements: [{id: 'placement:beat:carry', type: 'carry', content: {object: 'object:beat'}}],
+    context: {focus: {object_id: 'object:beat'}}
+  });
+  const scene = sceneFrom(dataset, [{id: 'carry-panel:object:beat', objectId: 'object:beat', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}]);
+  renderer.render(scene);
+  const panel = rootEl.querySelector('[data-carry-panel-id="carry-panel:object:beat"]');
+  const content = panel ? panel.querySelector('.carry-object-panel__content') : null;
+  const rowGroups = content ? content.querySelectorAll('.web-document__group--row') : [];
+  const plainGroups = content ? content.querySelectorAll('.web-document__group:not(.web-document__group--row)') : [];
+  check('Case 9 -- a group with presentation.layout "row" renders both actions inside one row-modifier element, and an adjacent group with no presentation keeps the plain default',
+    !!content
+    && rowGroups.length === 1
+    && /Back/.test(rowGroups[0].textContent)
+    && /Next/.test(rowGroups[0].textContent)
+    && plainGroups.length === 1
+    && /unrelated column group/.test(plainGroups[0].textContent));
+}
+
 // Canonical text remains independent even when stale nested fields are present.
 // Exercise the promoted-media rendering path, which formerly preferred content.title.
 for (const title of ['Canonical media title', '']) {

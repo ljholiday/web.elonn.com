@@ -1132,6 +1132,13 @@ figure {
     gap: 10px;
 }
 
+.web-document__section--row,
+.web-document__group--row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
 .web-document__list {
     display: flex;
     flex-direction: column;

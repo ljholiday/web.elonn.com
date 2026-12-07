@@ -1304,6 +1304,20 @@
             return contentTreeNodes(body, object);
         }
 
+        /*
+         * A `group` or `section` node's optional `presentation.layout` (dev.elonn canonical/
+         * object.md, Content presentation) names Service-stated arrangement intent for that
+         * node's own children -- `row` maps to this Runtime's own flex arrangement; `column`,
+         * or absence, is this Runtime's own existing default and needs no modifier class. Any
+         * other `presentation` property, and any unrecognized `layout` value, degrades to the
+         * base class alone -- the same way an unrecognized `role` value already degrades.
+         */
+        function presentationLayoutClass(baseClass, node) {
+            var presentation = node && typeof node.presentation === 'object' ? node.presentation : null;
+            var layout = presentation ? String(presentation.layout || '') : '';
+            return layout === 'row' ? baseClass + ' ' + baseClass + '--row' : baseClass;
+        }
+
         function contentTreeNodes(treeNodes, object) {
             var out = [];
             (Array.isArray(treeNodes) ? treeNodes : []).forEach(function (node) {
@@ -1321,7 +1335,7 @@
                     out.push(documentParagraph(node));
                 } else if (kind === 'section') {
                     var section = document.createElement('section');
-                    section.className = 'web-document__section';
+                    section.className = presentationLayoutClass('web-document__section', node);
                     contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
                         section.appendChild(child);
                     });
@@ -1333,7 +1347,7 @@
                     }
                 } else if (kind === 'group') {
                     var group = document.createElement('div');
-                    group.className = 'web-document__group';
+                    group.className = presentationLayoutClass('web-document__group', node);
                     contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
                         group.appendChild(child);
                     });
