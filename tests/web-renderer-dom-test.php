@@ -271,7 +271,11 @@ function sceneFrom(dataset, carryPanels) {
     objects: [
       {
         id: 'object:container', type: 'demo.presentation', title: 'Guided Walkthrough', name: '', summary: 'Welcome to Elonn. Stale first beat.', description: '',
-        content: {}, resources: [], relationships: [],
+        // World's Composer already placed each of this Object's own Actions as an `action`
+        // body node (dev.elonn canonical/object.md, Actions not placed in body) by the time
+        // any dataset reaches a Runtime -- a hand-built fixture omitting this would not be a
+        // dataset World ever actually produces.
+        content: {body: [{node: 'action', action_id: 'action:container:back'}, {node: 'action', action_id: 'action:container:next'}]}, resources: [], relationships: [],
         state: {depth: 1, history: [[]], members: ['object:subject'], subject: 'object:subject', region: ''},
         actions: [
           {id: 'action:container:back', type: 'action', availability: {state: 'disabled', reason: 'This is the first beat.'}, content: {label: 'Back (stale)'}},
@@ -280,7 +284,7 @@ function sceneFrom(dataset, carryPanels) {
       },
       {
         id: 'object:subject', type: 'demo.beat', title: 'Guided Walkthrough', name: '', summary: 'The second beat -- this should be what shows.', description: '',
-        content: {}, resources: [], relationships: [],
+        content: {body: [{node: 'action', action_id: 'action:subject:back'}, {node: 'action', action_id: 'action:subject:next'}]}, resources: [], relationships: [],
         actions: [
           {id: 'action:subject:back', type: 'action', availability: {state: 'enabled', reason: ''}, content: {label: 'Back', operation_invocation: {service: 'demo.elonn', operation: 'demo.back', object_id: 'object:subject', payload: {}}}},
           {id: 'action:subject:next', type: 'action', availability: {state: 'enabled', reason: ''}, content: {label: 'Next', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:subject', payload: {}}}}

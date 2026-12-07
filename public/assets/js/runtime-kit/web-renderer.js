@@ -1029,9 +1029,14 @@
 
         /*
          * An opened Object's body: the content shown inside its container and one place to act
-         * on it, nothing else -- no field dump, no counts, no chrome. Collections flow first
-         * (a conversation's replies, oldest to newest), working controls (a reply form) at the
-         * bottom, the way a conversation reads everywhere else.
+         * on it, nothing else -- no field dump, no counts, no chrome. When a member is added
+         * alongside the container's own Collections/media (a conversation opened from a list,
+         * focused on one reply), those Collections flow first (oldest to newest) with the
+         * member's own working controls (its reply form) after, the way a conversation reads
+         * everywhere else. Otherwise the shown Object's own content.body is the whole of it --
+         * its Actions are wherever World placed them in that one order (dev.elonn canonical/
+         * object.md, Actions not placed in body), nothing here decides a separate position
+         * for them.
          */
         function openedObjectBody(panel) {
             // An Object whose content.format is drawing_surface (dev.elonn canonical/object.md,
@@ -1141,12 +1146,13 @@
                 // (Composer::navigateInPlace()'s `$isReplace` -- the Service's own declared
                 // root_object, not a member added alongside the old content; Demo's
                 // demo.advance/demo.back is the canonical example). The subject's own
-                // summary/body/actions ARE the panel's content now; the container's are the
+                // summary/content.body ARE the panel's content now; the container's are the
                 // now-superseded content this step replaced, not a second thing to also show.
+                // bodyObject's own Actions are already placed somewhere in its content.body
+                // (dev.elonn canonical/object.md, Actions not placed in body -- World
+                // guarantees this universally), so canonicalBodyNodes() below already renders
+                // them in place; appending actionLinks() here would render them a second time.
                 var bodyObject = subjectMember || panel.object;
-                if (subjectMember) {
-                    actionNodes = actionLinks(subjectMember);
-                }
                 var summaryText = common.text(bodyObject.summary, '');
                 if (summaryText !== '') {
                     var summaryNode = document.createElement('p');
@@ -1158,6 +1164,7 @@
                 if (ownBody) {
                     bodyNodes = bodyNodes.concat(ownBody);
                 }
+                return bodyNodes;
             }
             return bodyNodes.concat(actionNodes);
         }
@@ -1197,7 +1204,7 @@
             });
 
             if (regions.length > 1 && selectedRegion) {
-                contentTreeNodes(Array.isArray(selectedRegion.content) ? selectedRegion.content : []).forEach(function (node) {
+                contentTreeNodes(Array.isArray(selectedRegion.content) ? selectedRegion.content : [], object).forEach(function (node) {
                     article.appendChild(node);
                 });
             } else if (regions.length > 1) {
@@ -1205,7 +1212,7 @@
             } else {
                 // No landmark structure at all: one main region, shown directly -- a region
                 // list of one entry has nothing to choose between.
-                contentTreeNodes(regionContentByKey(regions, 'main')).forEach(function (node) {
+                contentTreeNodes(regionContentByKey(regions, 'main'), object).forEach(function (node) {
                     article.appendChild(node);
                 });
             }
@@ -1294,10 +1301,10 @@
             if (body.length === 0) {
                 return null;
             }
-            return contentTreeNodes(body);
+            return contentTreeNodes(body, object);
         }
 
-        function contentTreeNodes(treeNodes) {
+        function contentTreeNodes(treeNodes, object) {
             var out = [];
             (Array.isArray(treeNodes) ? treeNodes : []).forEach(function (node) {
                 if (!node || typeof node !== 'object') {
@@ -1315,7 +1322,7 @@
                 } else if (kind === 'section') {
                     var section = document.createElement('section');
                     section.className = 'web-document__section';
-                    contentTreeNodes(Array.isArray(node.content) ? node.content : []).forEach(function (child) {
+                    contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
                         section.appendChild(child);
                     });
                     out.push(section);
@@ -1327,14 +1334,25 @@
                 } else if (kind === 'group') {
                     var group = document.createElement('div');
                     group.className = 'web-document__group';
-                    contentTreeNodes(Array.isArray(node.content) ? node.content : []).forEach(function (child) {
+                    contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
                         group.appendChild(child);
                     });
                     out.push(group);
                 } else if (kind === 'list') {
-                    var list = documentList(node);
+                    var list = documentList(node, object);
                     if (list) {
                         out.push(list);
+                    }
+                } else if (kind === 'action') {
+                    // action.md, Containment; object.md, Actions not placed in body: references
+                    // one entry in the same Object's own `actions` by id -- rendered exactly
+                    // where this node sits in `body`, same as any other node. World guarantees
+                    // every Action is referenced somewhere; a reference that still fails to
+                    // resolve renders nothing, the same as an unresolved `media` reference,
+                    // rather than guessing.
+                    var actionElement = object ? actionBodyNode(object, node.action_id) : null;
+                    if (actionElement) {
+                        out.push(actionElement);
                     }
                 }
             });
@@ -1346,7 +1364,7 @@
          * each item's own `content` is this same node vocabulary, recursed -- a nested list
          * stays a real nested <ol>/<ul>, not a flattened run of <li>s.
          */
-        function documentList(node) {
+        function documentList(node, object) {
             var items = Array.isArray(node.items) ? node.items : [];
             if (items.length === 0) {
                 return null;
@@ -1355,7 +1373,7 @@
             list.className = 'web-document__list';
             items.forEach(function (item) {
                 var li = document.createElement('li');
-                contentTreeNodes(Array.isArray(item && item.content) ? item.content : []).forEach(function (child) {
+                contentTreeNodes(Array.isArray(item && item.content) ? item.content : [], object).forEach(function (child) {
                     li.appendChild(child);
                 });
                 list.appendChild(li);
@@ -1745,6 +1763,35 @@
                 nodes.push(disabledActionNode(action));
             });
             return nodes;
+        }
+
+        /*
+         * One Action, resolved from its owning Object's own `actions` by id and rendered
+         * exactly where its `action` body node sits (object.md, Actions not placed in body) --
+         * the same enabled/blocked rule actionLinks() applies per entry, for exactly the one
+         * entry this node names. Returns null when the id does not resolve to a real,
+         * dispatchable-or-blocked entry (an unresolved reference renders nothing, the same as
+         * an unresolved `media` reference) or when it names an action whose only effect would
+         * be opening the Object it is already inside.
+         */
+        function actionBodyNode(object, actionId) {
+            var id = String(actionId || '');
+            if (id === '') {
+                return null;
+            }
+            var action = null;
+            (Array.isArray(object.actions) ? object.actions : []).forEach(function (candidate) {
+                if (String(candidate.id || '') === id) {
+                    action = candidate;
+                }
+            });
+            if (!action || opensThisObject(action, object)) {
+                return null;
+            }
+            var enabled = action.availability
+                && action.availability.state === 'enabled'
+                && action.operationInvocation && typeof action.operationInvocation === 'object';
+            return enabled ? actionNode(action, object) : disabledActionNode(action);
         }
 
         function disabledActionNode(action) {

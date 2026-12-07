@@ -556,9 +556,9 @@ $checks = [
     // so a nested list stays nested rather than collapsing into its parent item.
     'contentTreeNodes renders group and list content nodes, not just heading/paragraph/section/media' => str_contains($webRenderer, "kind === 'group'")
         && str_contains($webRenderer, "kind === 'list'")
-        && str_contains($webRenderer, 'function documentList(node)')
+        && str_contains($webRenderer, 'function documentList(node, object)')
         && str_contains($webRenderer, "document.createElement(node.ordered ? 'ol' : 'ul')")
-        && str_contains($webRenderer, 'contentTreeNodes(Array.isArray(item && item.content) ? item.content : [])'),
+        && str_contains($webRenderer, 'contentTreeNodes(Array.isArray(item && item.content) ? item.content : [], object)'),
     // Any Object's own content.narration gets spoken through the browser's native Web Speech
     // API, the same generic Runtime primitive androidxr.elonn.app's Narrator.kt speaks through
     // the platform TextToSpeech -- not a Demo-specific feature. Pins that the hook actually runs
