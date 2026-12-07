@@ -225,6 +225,10 @@
         };
     }
 
+    function isOperationInvocation(value) {
+        return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
     /*
      * An Object's/Collection's/Resource's own contained Actions (dev.elonn canonical/
      * action.md, Containment): an Action is carried in the one entity's own `actions` array
@@ -245,9 +249,12 @@
                 // "link, action, resource, href"). World's ServiceDatasetValidator rejects any
                 // Action with no operation_invocation, so this is the only field an Action ever
                 // carries for a Runtime to dispatch.
-                operation_invocation: content.operation_invocation && typeof content.operation_invocation === 'object' && !Array.isArray(content.operation_invocation)
-                    ? content.operation_invocation
-                    : null,
+                // action.json: operation_invocation is a flat, top-level field on the Action --
+                // there is no content wrapper in the canonical shape. content.operation_invocation
+                // is read only as a fallback, for a Service still folding onto content.
+                operation_invocation: isOperationInvocation(action.operation_invocation)
+                    ? action.operation_invocation
+                    : (isOperationInvocation(content.operation_invocation) ? content.operation_invocation : null),
                 availability: availability(action.availability || content.availability),
                 source: action
             };
