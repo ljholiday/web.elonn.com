@@ -8,9 +8,40 @@
 
     window.ElonnWorldRuntime = window.ElonnWorldRuntime || {};
 
+    var HOSTNAME_STORAGE_KEY = 'elonn.web.runtime.hostname.v1';
+
+    /*
+     * This browser profile's own locally generated, persisted id for World Call
+     * context.runtime.hostname -- never the OS hostname (browsers don't expose one) and never a
+     * security credential. Generated once and reused from localStorage on every later Call, so
+     * World can tell this browser profile apart from every other environment the same member
+     * uses (dev.elonn canonical/context.md, Runtime environment identity;
+     * decision.world_dataset_per_runtime_environment_approved_20261207).
+     */
+    function runtimeHostname() {
+        try {
+            var existing = window.localStorage ? window.localStorage.getItem(HOSTNAME_STORAGE_KEY) : '';
+            if (existing) {
+                return existing;
+            }
+            var generated = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+                ? crypto.randomUUID()
+                : 'web-' + Date.now().toString(16) + '-' + Math.random().toString(16).slice(2);
+            if (window.localStorage) {
+                window.localStorage.setItem(HOSTNAME_STORAGE_KEY, generated);
+            }
+            return generated;
+        } catch (error) {
+            // localStorage unavailable / full -- a hostname that only lasts this page load is
+            // still a valid, if short-lived, independent environment; never block the Call on it.
+            return 'web-' + Date.now().toString(16) + '-' + Math.random().toString(16).slice(2);
+        }
+    }
+
     window.ElonnWorldRuntime.WorldClient = function (root) {
         var baseUrl = String(root.dataset.worldBaseUrl || '').replace(/\/+$/, '');
         var runtimeName = String(root.dataset.runtimeName || 'web');
+        var hostname = runtimeHostname();
 
         function endpoint(path) {
             var value = String(path || '');
@@ -50,6 +81,7 @@
                 context: {
                     runtime: {
                         id: runtimeName,
+                        hostname: hostname,
                         locale: String(navigator.language || ''),
                         timezone: typeof Intl !== 'undefined' && Intl.DateTimeFormat
                             ? String(Intl.DateTimeFormat().resolvedOptions().timeZone || '')

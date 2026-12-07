@@ -22,6 +22,17 @@ const context = {
   }
 };
 context.window.ElonnWorldRuntime = {};
+// Minimal in-memory localStorage -- lets this test actually exercise world-client.js's
+// runtimeHostname() persistence (generated once, reused on every later Call), not just its
+// no-localStorage fallback path.
+context.window.localStorage = (function () {
+  var store = {};
+  return {
+    getItem: function (key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+    setItem: function (key, value) { store[key] = String(value); },
+    removeItem: function (key) { delete store[key]; }
+  };
+})();
 vm.createContext(context);
 
 ['common.js', 'world-client.js', 'dataset-parser.js', 'state-indexer.js', 'scene-model.js'].forEach((file) => {
@@ -262,6 +273,22 @@ if (worldCall.content.origin.latitude !== 47.6062 || worldCall.content.origin.lo
 if (worldCall.content.radius_meters !== 1000) throw new Error('nearby radius was not included in the canonical World Call');
 if (worldCall.context.runtime.id !== 'web') throw new Error('runtime identity was not preserved in the World Call');
 if (worldCall.context.runtime.capabilities.action_dispatch !== true) throw new Error('operation action dispatch capability was not advertised');
+if (typeof worldCall.context.runtime.hostname !== 'string' || worldCall.context.runtime.hostname === '') {
+  throw new Error('runtime hostname was missing from the World Call');
+}
+// A second Call from the SAME WorldClient instance, and a Call from a freshly re-created one
+// (e.g. a page reload) against the same persisted localStorage, must both reuse the exact same
+// hostname -- it identifies this one browser profile across the member's whole session, not a
+// fresh value every Call (decision.world_dataset_per_runtime_environment_approved_20261207).
+const secondWorldCall = worldClient.worldCall({inputText: 'again'});
+if (secondWorldCall.context.runtime.hostname !== worldCall.context.runtime.hostname) {
+  throw new Error('runtime hostname changed between two Calls from the same WorldClient instance');
+}
+const reloadedWorldClient = runtime.WorldClient(worldClientRoot);
+const reloadedWorldCall = reloadedWorldClient.worldCall({inputText: 'after reload'});
+if (reloadedWorldCall.context.runtime.hostname !== worldCall.context.runtime.hostname) {
+  throw new Error('runtime hostname changed after re-creating WorldClient against the same persisted localStorage');
+}
 const paintWorldCall = worldClient.worldCall({
   inputText: 'draw stroke',
   selectedObjectId: 'paint.document:test',

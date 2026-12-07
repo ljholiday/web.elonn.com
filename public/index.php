@@ -185,6 +185,14 @@ function web_runtime_fallback_dataset(array $world, ?string $token): ?array
         'context' => [
             'runtime' => [
                 'id' => 'web',
+                // This server-rendered first paint runs before any browser JS -- and so before
+                // the real per-browser hostname (world-client.js's runtimeHostname(),
+                // localStorage-persisted) can be read. It is honestly its own small, distinct,
+                // ephemeral environment, not a guess at the real one: the real browser-side
+                // world.restore that follows once JS hydrates uses the real persisted hostname
+                // and takes over from here (dev.elonn canonical/context.md, Runtime environment
+                // identity; decision.world_dataset_per_runtime_environment_approved_20261207).
+                'hostname' => 'server-fallback',
                 'locale' => 'en-US',
                 'timezone' => '',
                 'capabilities' => [

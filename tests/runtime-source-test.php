@@ -492,6 +492,15 @@ $checks = [
         && str_contains($index, "array_key_exists('errors', \$payload)")
         && str_contains($template, 'web_runtime_fallback_collections')
         && str_contains($template, '<noscript>'),
+    // decision.world_dataset_per_runtime_environment_approved_20261207: every World Call needs
+    // a runtime.hostname, including this server-rendered fallback, which runs before any
+    // browser JS and so before the real per-browser persisted hostname (world-client.js's
+    // runtimeHostname()) can be read -- it declares its own small, honestly-named, distinct
+    // environment instead of guessing at the real one.
+    'The server-rendered fallback and the real browser client both declare a runtime.hostname' => str_contains($index, "'hostname' => 'server-fallback'")
+        && str_contains($scripts, 'function runtimeHostname()')
+        && str_contains($scripts, 'HOSTNAME_STORAGE_KEY')
+        && str_contains($scripts, 'hostname: hostname'),
     // The noscript fallback once guessed a Collection's title/summary from content-nested
     // name/description, and aliased an Object's blank title from name -- both read the wrong
     // field (dev.elonn canonical/object.md, Canonical text fields: no field substitutes for
