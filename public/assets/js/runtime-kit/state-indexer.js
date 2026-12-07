@@ -10,7 +10,6 @@
         build: function (dataset) {
             var indexes = {
                 objects: common.indexBy(dataset.objects, 'id'),
-                actions: common.indexBy(dataset.actions, 'id'),
                 collections: common.indexBy(dataset.collections, 'id'),
                 resources: common.indexBy(dataset.resources, 'id')
             };

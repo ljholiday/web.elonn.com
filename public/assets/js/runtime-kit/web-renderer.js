@@ -569,10 +569,10 @@
          * A visual marker for each of this sequence entry's own Actions (e.g. a
          * pasted link's Open action) -- the row itself already dispatches the
          * matching Action when clicked (the generic [data-object-id] handler,
-         * via World's hoisted dataset.actions), this only makes that
-         * discoverable. Label text is the Action's own canonical label
-         * (World/Messages content, per dev.elonn canonical/action.md) --
-         * never authored here.
+         * reading the Object's own contained actions, dev.elonn canonical/
+         * action.md, Containment), this only makes that discoverable. Label text
+         * is the Action's own canonical label (World/Messages content, per
+         * dev.elonn canonical/action.md) -- never authored here.
          */
         function sequenceEntryChips(object) {
             return (Array.isArray(object.actions) ? object.actions : [])

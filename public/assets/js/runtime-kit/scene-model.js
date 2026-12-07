@@ -179,10 +179,14 @@
         };
     }
 
+    /*
+     * An Object's own contained Actions (dev.elonn canonical/action.md, Containment) -- read
+     * directly off the Object itself (dataset-parser.js already parsed them onto it), never
+     * matched against a separate Dataset-level list by a target id.
+     */
     function actionsForObject(state, objectId) {
-        return common.sectionItems(state.dataset.actions).filter(function (action) {
-            return String(action.target_id || '') === String(objectId || '');
-        }).map(function (action) {
+        var object = state.indexes.objects[String(objectId || '')] || {};
+        return common.sectionItems(object.actions).map(function (action) {
             var source = action.availability && typeof action.availability === 'object' ? action.availability : {};
             return {
                 id: String(action.id || ''),

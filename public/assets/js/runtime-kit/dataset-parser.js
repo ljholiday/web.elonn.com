@@ -13,7 +13,6 @@
         'created',
         'objects',
         'relationships',
-        'actions',
         'collections',
         'resources',
         'placements',
@@ -36,7 +35,6 @@
                 created: String(dataset.created),
                 objects: this.objects(dataset),
                 relationships: this.relationships(dataset),
-                actions: this.actions(dataset),
                 collections: this.collections(dataset),
                 resources: this.resources(dataset),
                 placements: this.placements(dataset),
@@ -67,7 +65,7 @@
                     throw new Error('World Dataset is missing ' + field + '.');
                 }
             });
-            ['objects', 'relationships', 'actions', 'collections', 'resources', 'placements', 'errors'].forEach(function (field) {
+            ['objects', 'relationships', 'collections', 'resources', 'placements', 'errors'].forEach(function (field) {
                 if (!Array.isArray(dataset[field])) {
                     throw new Error('World Dataset ' + field + ' must be an array.');
                 }
@@ -96,35 +94,10 @@
                     availability: availability(object.availability || content.availability),
                     resourceIds: idsFrom(object.resources || content.resources || []),
                     metadata: Object.assign({}, metadata, content),
-                    state: objectState(object.state)
+                    state: objectState(object.state),
+                    actions: parseActionList(object.actions)
                 };
             }).filter(hasId);
-        },
-
-        actions: function (dataset) {
-            return dataset.actions.filter(isObject).map(function (action) {
-                var content = action.content && typeof action.content === 'object' ? action.content : {};
-                return {
-                    id: String(action.id || ''),
-                    type: String(action.type || 'action'),
-                    label: common.text(content.label || content.name || action.label || action.name, 'Action'),
-                    submit_label: common.text(content.submit_label || action.submit_label, ''),
-                    group: common.text(content.group || action.group, ''),
-                    // Canonical, set by World (Composer::withCanonicalFields).
-                    target_id: String(action.target || ''),
-                    // There is no href on an Action (dev.elonn canonical/action.md, "Invocation and availability"; glossary.xml,
-                    // "link, action, resource, href"). World's ServiceDatasetValidator rejects any
-                    // Action with no operation_invocation, so this is the only field an Action ever
-                    // carries for a Runtime to dispatch.
-                    operation_invocation: content.operation_invocation && typeof content.operation_invocation === 'object' && !Array.isArray(content.operation_invocation)
-                        ? content.operation_invocation
-                        : null,
-                    availability: availability(action.availability || content.availability),
-                    source: action
-                };
-            }).filter(function (action) {
-                return action.id !== '' && action.target_id !== '';
-            });
         },
 
         relationships: function (dataset) {
@@ -151,7 +124,8 @@
                     title: common.text(collection.title, ''),
                     summary: common.text(collection.summary, ''),
                     availability: availability(collection.availability || content.availability),
-                    items: idsFrom(collection.items || content.items || [])
+                    items: idsFrom(collection.items || content.items || []),
+                    actions: parseActionList(collection.actions)
                 };
             }).filter(hasId);
         },
@@ -174,7 +148,8 @@
                     source: String(content.href || content.url || uriSource || ''),
                     label: common.text(content.label || content.name || resource.label || resource.id, 'Resource'),
                     content: content,
-                    availability: availability(resource.availability || content.availability)
+                    availability: availability(resource.availability || content.availability),
+                    actions: parseActionList(resource.actions)
                 };
             }).filter(hasId);
         },
@@ -248,6 +223,37 @@
             subject: common.text(value.subject, ''),
             region: common.text(value.region, '')
         };
+    }
+
+    /*
+     * An Object's/Collection's/Resource's own contained Actions (dev.elonn canonical/
+     * action.md, Containment): an Action is carried in the one entity's own `actions` array
+     * it applies to, never in a separate Dataset-level list matched by a `target` field -- a
+     * Runtime always receives an Action already contained within its subject and never
+     * resolves an id-based reference to find one.
+     */
+    function parseActionList(list) {
+        return (Array.isArray(list) ? list : []).filter(isObject).map(function (action) {
+            var content = action.content && typeof action.content === 'object' ? action.content : {};
+            return {
+                id: String(action.id || ''),
+                type: String(action.type || 'action'),
+                label: common.text(content.label || content.name || action.label || action.name, 'Action'),
+                submit_label: common.text(content.submit_label || action.submit_label, ''),
+                group: common.text(content.group || action.group, ''),
+                // There is no href on an Action (dev.elonn canonical/action.md, "Invocation and availability"; glossary.xml,
+                // "link, action, resource, href"). World's ServiceDatasetValidator rejects any
+                // Action with no operation_invocation, so this is the only field an Action ever
+                // carries for a Runtime to dispatch.
+                operation_invocation: content.operation_invocation && typeof content.operation_invocation === 'object' && !Array.isArray(content.operation_invocation)
+                    ? content.operation_invocation
+                    : null,
+                availability: availability(action.availability || content.availability),
+                source: action
+            };
+        }).filter(function (action) {
+            return action.id !== '';
+        });
     }
 
     function availability(value) {

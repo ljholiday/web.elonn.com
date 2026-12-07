@@ -181,13 +181,20 @@ $checks = [
         && str_contains($scripts, "'context'")
         && str_contains($scripts, "'objects'")
         && str_contains($scripts, "'relationships'")
-        && str_contains($scripts, "'actions'")
         && str_contains($scripts, "'collections'")
         && str_contains($scripts, "'resources'")
         && str_contains($scripts, "'placements'")
         && str_contains($scripts, "'errors'")
         && !str_contains($scripts, "contract.name !== 'elonn.world.dataset'")
         && !str_contains($scripts, "'layout'"),
+    // An Action is contained within the one Object, Collection, or Resource it applies to
+    // (dev.elonn canonical/action.md, Containment) -- there is no separate Dataset-level
+    // actions field for a Runtime to validate or index.
+    'Runtime never reads a Dataset-level actions field or matches an Action by target id' =>
+        !str_contains($scripts, 'dataset.actions')
+        && !str_contains($scripts, 'target_id')
+        && !str_contains($scripts, 'targetId')
+        && str_contains($scripts, 'parseActionList'),
     'Runtime reads the Dataset status from World, never derives severity itself' => str_contains($scripts, 'context.status')
         && str_contains($scripts, "severity === 'error' ? 'error'")
         && str_contains($scripts, "severity === 'notice' ? 'notice'")

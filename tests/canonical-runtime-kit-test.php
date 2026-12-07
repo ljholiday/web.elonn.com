@@ -35,8 +35,7 @@ const dataset = {
   scope: 'full',
   mode: 'snapshot',
   created: '2026-07-17T20:00:01Z',
-  objects: [{id: 'object:one', type: 'note', content: {name: 'One'}}],
-  actions: [{id: 'action:one:open', type: 'open', target: 'object:one', availability: {state: 'unavailable', reason: 'Reply once you have joined.'}, content: {label: 'Open'}}],
+  objects: [{id: 'object:one', type: 'note', content: {name: 'One'}, actions: [{id: 'action:one:open', type: 'open', availability: {state: 'unavailable', reason: 'Reply once you have joined.'}, content: {label: 'Open'}}]}],
   relationships: [],
   collections: [{id: 'collection:one', type: 'collection', content: {items: ['object:one']}}],
   resources: [],
@@ -103,7 +102,7 @@ const paintDataset = Object.assign({}, dataset, {
 const parsed = runtime.DatasetParser.parse(dataset);
 if (parsed.errors.length !== 0) throw new Error('errors array was not preserved');
 if (parsed.collections[0].items[0] !== 'object:one') throw new Error('canonical collection item ids were not preserved');
-if (parsed.actions[0].target_id !== 'object:one') throw new Error('canonical action target was not parsed');
+if (parsed.objects[0].actions[0].id !== 'action:one:open') throw new Error('an Object\'s own contained action was not parsed');
 
 const state = runtime.StateIndexer.build(parsed);
 if (state.layers[0].zones[0].objectIds[0] !== 'object:one') throw new Error('carry placement was not projected');
@@ -117,21 +116,20 @@ const operationDataset = Object.assign({}, dataset, {
   objects: [{
     id: 'paint.workspace',
     type: 'paint.workspace',
-    content: {name: 'Paint', description: 'Create a new Paint drawing document.'}
-  }],
-  actions: [{
-    id: 'action:paint.workspace:create',
-    type: 'operation',
-    target: 'paint.workspace',
-    content: {
-      label: 'Create drawing',
-      operation_invocation: {
-        service: 'paint',
-        operation: 'paint.create',
-        object_id: 'paint.workspace',
-        payload: {}
+    content: {name: 'Paint', description: 'Create a new Paint drawing document.'},
+    actions: [{
+      id: 'action:paint.workspace:create',
+      type: 'operation',
+      content: {
+        label: 'Create drawing',
+        operation_invocation: {
+          service: 'paint',
+          operation: 'paint.create',
+          object_id: 'paint.workspace',
+          payload: {}
+        }
       }
-    }
+    }]
   }],
   collections: [{id: 'collection:paint.workspace', type: 'collection', content: {items: ['paint.workspace']}}],
   placements: [],

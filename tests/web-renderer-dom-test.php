@@ -69,7 +69,6 @@ function baseDataset(overrides) {
     mode: 'snapshot',
     created: '2026-10-24T00:00:00Z',
     objects: [],
-    actions: [],
     relationships: [],
     collections: [],
     resources: [],
@@ -234,11 +233,11 @@ function sceneFrom(dataset, carryPanels) {
     objects: [{
       id: 'object:carried', type: 'web_result', title: 'Carried result', name: '', summary: 'A carried summary.', description: '',
       content: {body: [{node: 'media', kind: 'image', resource_or_object_ref: 'resource:carried:thumb:1', alt: 'Carried result'}]},
-      resources: [], actions: [], relationships: []
+      resources: [], relationships: [],
+      // An Action is contained within the one Object it applies to (dev.elonn canonical/
+      // action.md, Containment) -- never a separate Dataset-level list matched by target.
+      actions: [{id: 'action:carried:open', type: 'open_object', availability: {state: 'enabled', reason: ''}, content: {label: 'Open result', operation_invocation: {service: 'find.elonn', operation: 'find.open', object_id: 'https://example.com', payload: {}}}}]
     }],
-    // Actions are Dataset-level, matched to an Object by target -- never embedded on the
-    // Object itself.
-    actions: [{id: 'action:carried:open', type: 'open_object', target: 'object:carried', availability: {state: 'enabled', reason: ''}, content: {label: 'Open result', operation_invocation: {service: 'find.elonn', operation: 'find.open', object_id: 'https://example.com', payload: {}}}}],
     resources: [{id: 'resource:carried:thumb:1', type: 'resource', content: {kind: 'image', source: 'https://img.example.com/carried.jpg'}}]
     // Deliberately no placements / own `state`: this Object is NOT opened.
   });
@@ -272,19 +271,21 @@ function sceneFrom(dataset, carryPanels) {
     objects: [
       {
         id: 'object:container', type: 'demo.presentation', title: 'Guided Walkthrough', name: '', summary: 'Welcome to Elonn. Stale first beat.', description: '',
-        content: {}, resources: [], actions: [], relationships: [],
-        state: {depth: 1, history: [[]], members: ['object:subject'], subject: 'object:subject', region: ''}
+        content: {}, resources: [], relationships: [],
+        state: {depth: 1, history: [[]], members: ['object:subject'], subject: 'object:subject', region: ''},
+        actions: [
+          {id: 'action:container:back', type: 'action', availability: {state: 'disabled', reason: 'This is the first beat.'}, content: {label: 'Back (stale)'}},
+          {id: 'action:container:next', type: 'action', availability: {state: 'enabled', reason: ''}, content: {label: 'Next (stale)', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:container', payload: {}}}}
+        ]
       },
       {
         id: 'object:subject', type: 'demo.beat', title: 'Guided Walkthrough', name: '', summary: 'The second beat -- this should be what shows.', description: '',
-        content: {}, resources: [], actions: [], relationships: []
+        content: {}, resources: [], relationships: [],
+        actions: [
+          {id: 'action:subject:back', type: 'action', availability: {state: 'enabled', reason: ''}, content: {label: 'Back', operation_invocation: {service: 'demo.elonn', operation: 'demo.back', object_id: 'object:subject', payload: {}}}},
+          {id: 'action:subject:next', type: 'action', availability: {state: 'enabled', reason: ''}, content: {label: 'Next', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:subject', payload: {}}}}
+        ]
       }
-    ],
-    actions: [
-      {id: 'action:container:back', type: 'action', target: 'object:container', availability: {state: 'disabled', reason: 'This is the first beat.'}, content: {label: 'Back (stale)'}},
-      {id: 'action:container:next', type: 'action', target: 'object:container', availability: {state: 'enabled', reason: ''}, content: {label: 'Next (stale)', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:container', payload: {}}}},
-      {id: 'action:subject:back', type: 'action', target: 'object:subject', availability: {state: 'enabled', reason: ''}, content: {label: 'Back', operation_invocation: {service: 'demo.elonn', operation: 'demo.back', object_id: 'object:subject', payload: {}}}},
-      {id: 'action:subject:next', type: 'action', target: 'object:subject', availability: {state: 'enabled', reason: ''}, content: {label: 'Next', operation_invocation: {service: 'demo.elonn', operation: 'demo.advance', object_id: 'object:subject', payload: {}}}}
     ],
     placements: [{id: 'placement:container:carry', type: 'carry', content: {object: 'object:container'}}],
     context: {focus: {object_id: 'object:container'}}

@@ -1035,11 +1035,10 @@
 
     function openActionForObject(objectId) {
         var match = null;
-        ((state && state.dataset && state.dataset.actions) || []).some(function (action) {
+        var object = (state && state.indexes && state.indexes.objects[String(objectId || '')]) || null;
+        ((object && Array.isArray(object.actions)) ? object.actions : []).some(function (action) {
             var invocation = action.operation_invocation && typeof action.operation_invocation === 'object' ? action.operation_invocation : null;
-            if (String(action.target_id || '') === String(objectId || '')
-                && (action.type === 'open' || action.type === 'open_object')
-                && invocation) {
+            if ((action.type === 'open' || action.type === 'open_object') && invocation) {
                 // dataset-parser.js already resolved this action's real label (content.label,
                 // falling back through content.name/action.label/action.name); carry it through
                 // so the Turn this invocation produces is labeled with it too, not dropped here.
