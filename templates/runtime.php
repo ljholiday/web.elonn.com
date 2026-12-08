@@ -71,7 +71,7 @@ $pageUrl = rtrim($app['url'], '/') . '/';
 
             <div class="carry-panel-stage" data-runtime-carry-panels></div>
 
-            <div data-workspace-panel-mount></div>
+            <?php if (!$authMode): ?><div data-workspace-panel-mount></div><?php endif; ?>
 
             <div class="runtime-notifications" aria-live="polite">
                 <p class="field-projection__status" data-runtime-status>Preparing runtime request.</p>

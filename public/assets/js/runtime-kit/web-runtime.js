@@ -52,12 +52,9 @@
         // No member session -- the previous member's browser-local panels, workspace query
         // text and UI state must not bleed onto (or behind) the login screen. Find/search is a
         // World Call (submitQuery() below already refuses to dispatch one in authMode); the
-        // workspace panel housing it stays mounted (ensureWorkspacePanel() already ran as part
-        // of the render() call above) but hidden, rather than left visible and silently inert.
-        var workspaceMount = root.querySelector('[data-workspace-panel-mount]');
-        if (workspaceMount) {
-            workspaceMount.hidden = true;
-        }
+        // template itself (runtime.php) does not emit [data-workspace-panel-mount] in authMode,
+        // so ensureWorkspacePanel() already found nothing to mount above -- queryForm/queryInput/
+        // voiceButton stay null, and every call site below already guards on that.
         clearLocalRuntimeState();
         renderAuthForm('login');
     } else {
