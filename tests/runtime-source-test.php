@@ -66,6 +66,8 @@ $checks = [
         && str_contains($webRuntime, "=== 'identity.logout'")
         && !str_contains($index . $template . $authClient, 'elonn.local/account/login')
         && !str_contains($index . $template . $authClient, 'elonn.com/account/login'),
+    'The workspace/Find panel is hidden in authMode, not left visible and silently inert' => str_contains($webRuntime, 'workspaceMount.hidden = true')
+        && str_contains($webRuntime, "if (authMode) {\n            return;\n        }"),
     'Web sends runtime calls directly to World with the access token cookie' => !str_contains($index, "\$path === '/world/call'")
         && !str_contains($index, 'web_runtime_world_call')
         && str_contains($template, 'data-world-base-url="<?= htmlspecialchars($world')
