@@ -8,6 +8,11 @@
      * new token api.elonn adds later needs no change here, since every key in `tokens` becomes a
      * CSS variable automatically, named and unit-converted by its own category/type.
      *
+     * Canonical token keys are lowercase kebab-case throughout, so a CSS custom property name is
+     * a direct, deterministic composition of the dotted key -- no case conversion, underscore
+     * replacement, or special-casing. Language-specific naming (Kotlin, etc.) belongs only at
+     * that language's own implementation boundary, never in the canonical vocabulary itself.
+     *
      * Unit conversion is deliberately per-token, not purely per-type, because the same `relative`
      * type means different CSS units in different categories: spacing/radius/typography scale
      * values are proportions of the page's root font size (rem), but a border's thickness is a
@@ -17,17 +22,14 @@
      */
 
     function cssVariableName(tokenKey) {
-        var parts = String(tokenKey).split('.');
-        var category = parts.shift().replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
-        var rest = parts.join('-');
-        return '--' + category + (rest !== '' ? '-' + rest : '');
+        return '--' + String(tokenKey).replace(/\./g, '-');
     }
 
     function cssVariableValue(tokenKey, token) {
         var type = token.type;
         var value = token.value;
 
-        if (type === 'color' || type === 'font_family') {
+        if (type === 'color' || type === 'font-family') {
             return String(value);
         }
         if (type === 'weight') {
@@ -40,10 +42,10 @@
             return value === 'full' ? '9999px' : String(value);
         }
         if (type === 'relative') {
-            if (tokenKey.indexOf('borderWidth.') === 0) {
+            if (tokenKey.indexOf('border-width.') === 0) {
                 return value + 'px';
             }
-            if (tokenKey === 'typography.line_height') {
+            if (tokenKey === 'typography.line-height') {
                 return String(value);
             }
             return value + 'rem';

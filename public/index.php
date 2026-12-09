@@ -160,6 +160,7 @@ $title = $authMode ? 'Log in to Elonn Web' : 'Elonn Web';
 $app = $config['app'];
 $api = $config['api'];
 $world = $config['world'];
+$design = $config['design'];
 $canonicalPath = $path;
 // No World Call is possible before authentication -- the shell fetches api.elonn's login
 // Dataset client-side instead.

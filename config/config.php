@@ -26,6 +26,9 @@ return [
     'world' => [
         'base_url' => rtrim(web_string_config('ELONN_WORLD_BASE_URL', $local ? 'https://world.elonn.local' : 'https://world.elonn.com'), '/'),
     ],
+    'design' => [
+        'base_url' => rtrim(web_string_config('ELONN_DESIGN_URL', $local ? 'https://elonn.local/design' : 'https://elonn.com/design'), '/'),
+    ],
     'service_auth' => [
         'admin.elonn' => web_string_config('ELONN_ADMIN_WEB_TOKEN'),
     ],

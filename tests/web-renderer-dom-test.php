@@ -20,6 +20,7 @@ $root = dirname(__DIR__);
 $world = ['base_url' => 'https://world.elonn.local'];
 $api = ['base_url' => 'https://api.elonn.local'];
 $app = ['environment' => 'test', 'debug' => false, 'url' => 'https://web.elonn.local'];
+$design = ['base_url' => 'https://elonn.local/design'];
 $title = 'Elonn Web';
 $authMode = false;
 $fallbackDataset = null;

@@ -12,6 +12,7 @@ declare(strict_types=1);
 /** @var array{base_url:string} $world */
 /** @var array{base_url:string} $api */
 /** @var array{environment:string, debug:bool, url:string} $app */
+/** @var array{base_url:string} $design */
 /** @var string $title */
 /** @var bool $authMode */
 /** @var array<string, mixed>|null $fallbackDataset */
@@ -30,6 +31,7 @@ $scripts = [
 ];
 $pageDescription = 'A web runtime projection of canonical World Datasets.';
 $pageUrl = rtrim($app['url'], '/') . '/';
+$designBaseUrl = rtrim($design['base_url'], '/');
 ?>
 <!doctype html>
 <html lang="en">
@@ -43,6 +45,15 @@ $pageUrl = rtrim($app['url'], '/') . '/';
     <meta property="og:title" content="<?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>">
     <meta property="og:description" content="<?= htmlspecialchars($pageDescription, ENT_QUOTES, 'UTF-8') ?>">
     <meta property="og:url" content="<?= htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:image" content="<?= htmlspecialchars($designBaseUrl, ENT_QUOTES, 'UTF-8') ?>/assets/logos/elonn-logo.png">
+    <meta property="og:image:width" content="2560">
+    <meta property="og:image:height" content="2560">
+    <meta property="og:image:alt" content="Elonn logo">
+    <link rel="icon" href="<?= htmlspecialchars($designBaseUrl, ENT_QUOTES, 'UTF-8') ?>/assets/logos/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" href="<?= htmlspecialchars($designBaseUrl, ENT_QUOTES, 'UTF-8') ?>/assets/logos/apple-touch-icon.png">
+    <link rel="stylesheet" href="<?= htmlspecialchars($designBaseUrl, ENT_QUOTES, 'UTF-8') ?>/css/tokens.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars($designBaseUrl, ENT_QUOTES, 'UTF-8') ?>/css/foundation.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars($designBaseUrl, ENT_QUOTES, 'UTF-8') ?>/css/components.css">
     <link rel="stylesheet" href="/assets/css/runtime.css?v=<?= htmlspecialchars($assetVersion, ENT_QUOTES, 'UTF-8') ?>">
     <?php foreach ($scripts as $script): ?>
         <?php $scriptVersion = (string) filemtime(BASE_PATH . '/public/assets/js/runtime-kit/' . $script); ?>

@@ -16,21 +16,22 @@ vm.runInContext(fs.readFileSync(`${root}/public/assets/js/runtime-kit/theme-appl
 
 const ThemeApplier = context.window.ElonnWorldRuntime.ThemeApplier;
 
-// Category naming: a dotted token key becomes a kebab-case CSS custom property, camelCase
-// categories (borderWidth) included.
+// Category naming: canonical token keys are lowercase kebab-case throughout, so a dotted key
+// becomes a CSS custom property by direct, deterministic composition -- no case conversion,
+// underscore replacement, or special-casing.
 if (ThemeApplier.cssVariableName('color.primary') !== '--color-primary') throw new Error('color.primary did not become --color-primary');
-if (ThemeApplier.cssVariableName('borderWidth.thin') !== '--border-width-thin') throw new Error('borderWidth.thin did not become --border-width-thin (camelCase category not kebab-cased)');
-if (ThemeApplier.cssVariableName('typography.weight_regular') !== '--typography-weight_regular') throw new Error('multi-segment token name was not preserved after the category');
+if (ThemeApplier.cssVariableName('border-width.thin') !== '--border-width-thin') throw new Error('border-width.thin did not become --border-width-thin');
+if (ThemeApplier.cssVariableName('typography.weight-regular') !== '--typography-weight-regular') throw new Error('multi-segment token name was not preserved after the category');
 
 // Value conversion is per-token, not purely per-type: the same "relative" type means rem for
-// spacing/typography/radius, but literal px for borderWidth, and unitless for line_height.
+// spacing/typography/radius, but literal px for border-width, and unitless for line-height.
 if (ThemeApplier.cssVariableValue('spacing.md', {value: 1, type: 'relative'}) !== '1rem') throw new Error('spacing relative value was not converted to rem');
-if (ThemeApplier.cssVariableValue('borderWidth.thin', {value: 1, type: 'relative'}) !== '1px') throw new Error('borderWidth relative value was not converted to px, not rem');
-if (ThemeApplier.cssVariableValue('typography.line_height', {value: 1.5, type: 'relative'}) !== '1.5') throw new Error('line_height was not left unitless');
+if (ThemeApplier.cssVariableValue('border-width.thin', {value: 1, type: 'relative'}) !== '1px') throw new Error('border-width relative value was not converted to px, not rem');
+if (ThemeApplier.cssVariableValue('typography.line-height', {value: 1.5, type: 'relative'}) !== '1.5') throw new Error('line-height was not left unitless');
 if (ThemeApplier.cssVariableValue('color.primary', {value: '#B8FFF3', type: 'color'}) !== '#B8FFF3') throw new Error('color value was not passed through literally');
 if (ThemeApplier.cssVariableValue('radius.full', {value: 'full', type: 'keyword'}) !== '9999px') throw new Error('the "full" keyword did not resolve to 9999px');
-if (ThemeApplier.cssVariableValue('typography.weight_bold', {value: 700, type: 'weight'}) !== '700') throw new Error('weight value was not passed through as a plain number string');
-if (ThemeApplier.cssVariableValue('typography.family', {value: 'system-ui, sans-serif', type: 'font_family'}) !== 'system-ui, sans-serif') throw new Error('font_family value was not passed through literally');
+if (ThemeApplier.cssVariableValue('typography.weight-bold', {value: 700, type: 'weight'}) !== '700') throw new Error('weight value was not passed through as a plain number string');
+if (ThemeApplier.cssVariableValue('typography.family', {value: 'system-ui, sans-serif', type: 'font-family'}) !== 'system-ui, sans-serif') throw new Error('font-family value was not passed through literally');
 
 // apply(): every token in the payload becomes a custom property on the target, plus the two
 // data-theme* attributes; absent/malformed theme is a safe no-op (World merges context.theme
