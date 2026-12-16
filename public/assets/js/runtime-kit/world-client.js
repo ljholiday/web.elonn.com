@@ -62,7 +62,12 @@
                 voice: true,
                 collections: true,
                 resources: true,
-                action_dispatch: true
+                action_dispatch: true,
+                // documentMedia()'s kind === 'audio' branch (web-renderer.js) already renders
+                // a real, controllable <audio> element with behavior.autoplay/loop honored
+                // (dev.elonn canonical/audio.md) -- general-purpose, not added for any one
+                // Service. True from the start; nothing here was built to reach this.
+                native_audio_playback: true
             };
         }
 
