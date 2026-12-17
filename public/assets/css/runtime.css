@@ -437,7 +437,7 @@ input {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
-    border-bottom: 1px solid rgba(184, 255, 243, 0.2);
+    border-bottom: 1px solid rgba(255, 214, 165, 0.4);
     touch-action: none;
 }
 
@@ -661,12 +661,6 @@ figure {
    spacing here instead. */
 .workspace-results-panel__list > .world-object-entry {
     margin-bottom: 8px;
-}
-
-/* An Object opened on Carry is the same floating panel as any carry object, with an accent
-   bar and, once it has been navigated into, a back step in its title bar. */
-.carry-object-panel--opened > .carry-object-panel__bar {
-    border-bottom-color: rgba(255, 214, 165, 0.4);
 }
 
 .world-object__back,

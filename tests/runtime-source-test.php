@@ -328,9 +328,8 @@ $checks = [
         && str_contains($scripts, "wrapper.appendChild(button)")
         && str_contains($webRenderer, "firstHref(object.resources, links, object.id)")
         && !str_contains($webRenderer, "label + ': '"),
-    'Results-pane and Carry finding cards show source link and thumbnail, not just title and summary' =>
+    'Results-pane finding cards show source link and thumbnail, not just title and summary' =>
         str_contains($webRenderer, 'main.appendChild(link)')
-        && str_contains($webRenderer, 'nodes.push(preview)')
         && str_contains($webRenderer, "resource.kind || '') !== 'image'"),
     // decision.thumbnail_is_a_media_node_not_a_canonical_field_20261024: a compact card's
     // preview comes from the first eligible image media node in content.body, never a
@@ -372,15 +371,20 @@ $checks = [
         str_contains($webRenderer, 'function firstMatchingBodyNode(nodes, predicate)')
         && str_contains($webRenderer, 'return firstMatchingBodyNode(nodes, function (node) {')
         && str_contains($webRenderer, 'var node = firstMatchingBodyNode(Array.isArray(body) ? body : [], function (candidate) {'),
-    'objectButton, sequenceEntryNode, rosterEntryNode, carryFindingBody, and containedObjectButton all use the one shared compactBodyText() contract' =>
+    'objectButton, sequenceEntryNode, rosterEntryNode, and containedObjectButton all use the one shared compactBodyText() contract' =>
         substr_count($webRenderer, 'compactBodyText(object)') >= 5,
     "rosterEntryNode shows the same preview image a grid/sequence card would, not a silently narrower roster-only contract" =>
         str_contains($webRenderer, "var preview = object.format === 'drawing_surface' ? drawingSurfacePreviewImage(object) : imagePreview(object);\n            entry.type = 'button';\n            entry.className = 'world-roster-entry';"),
-    "carryFindingBody (a Finding pulled onto Carry) and containedObjectButton (a decomposed contained Object) also show the same preview image a grid/sequence card would" =>
-        str_contains($webRenderer, 'var summaryText = compactBodyText(object);')
-        && str_contains($webRenderer, 'var preview = imagePreview(object);')
-        && str_contains($webRenderer, 'var preview = object.format === \'drawing_surface\' ? drawingSurfacePreviewImage(object) : imagePreview(object);')
-        && substr_count($webRenderer, 'imagePreview(object)') >= 4,
+    "containedObjectButton (a decomposed contained Object) also shows the same preview image a grid/sequence card would" =>
+        str_contains($webRenderer, 'var preview = object.format === \'drawing_surface\' ? drawingSurfacePreviewImage(object) : imagePreview(object);')
+        && substr_count($webRenderer, 'imagePreview(object)') >= 3,
+    // A carry panel without a current carry Placement must not render at all (see the
+    // dedicated SceneModel/carryPanelSeed invariant checks below) -- there is no second,
+    // reduced rendering for an Object merely remembered locally, so carryFindingBody (the
+    // body such a panel once used) no longer exists.
+    'carryFindingBody no longer exists: a carry panel is always its Object fully opened' =>
+        !str_contains($webRenderer, 'carryFindingBody')
+        && !str_contains($webRenderer, 'panel.opened'),
     'Runtime never fabricates an Object from a URL string or navigates out of the app' =>
         // The whole URL-fabrication machinery is gone (runtime-edict record 268, #4).
         !str_contains($webRuntime, 'openRuntimeUrl')
@@ -445,6 +449,18 @@ $checks = [
         && str_contains(read_file($root . '/tests/canonical-runtime-kit-test.php'), 'stale local carry panel snapshot')
         && !str_contains($webRuntime, '|| panel.object || null')
         && !str_contains(read_file($root . '/public/assets/js/runtime-kit/scene-model.js'), '|| panel.object || null'),
+    // REGRESSION, found live: closing an opened Demo beat panel (world.close) removes only
+    // the server's carry Placement, keeping the Object itself when it is also a Finding
+    // (World's Composer::close()) -- a locally-remembered panel entry for that same Object,
+    // whose placement is now gone, otherwise still passed carryPanelSeed()'s old
+    // object-exists-only filter and rendered again, as a plain carried-Finding card, right
+    // where the just-closed panel had been -- a second, confusing close required for the
+    // same result.
+    'carryPanelSeed takes which panels exist from state.openedObjects alone, never from local storage' =>
+        str_contains($webRuntime, 'return openedList.map(function (opened, listIndex) {')
+        && str_contains($webRuntime, 'var remembered = geometryByObject[objectId];')
+        && !str_contains($webRuntime, 'return !!(state && state.indexes && state.indexes.objects[objectId]);')
+        && !str_contains($webRuntime, 'byObject[objectId].opened = true;'),
     'Runtime projects canonical Placement without World layout' => str_contains($scripts, 'dataset.placements')
         && str_contains($scripts, "['carry', 'space']")
         && !str_contains($scripts, "'workspace'")
@@ -528,7 +544,7 @@ $checks = [
     // 'real content' when deciding whether to fall back to the Object's own summary text --
     // that regression (an actionable Object with nothing else to show rendering as a bare
     // button, its summary silently dropped) is exactly what this pins against. Summary
-    // precedes Actions in the returned body, matching carryFindingBody's own ordering.
+    // precedes Actions in the returned body.
     'Opened Object body shows its summary even when it has an Action but no other content' => str_contains($webRenderer, 'var bodyNodes = mediaNodes.concat(contentNodes);')
         && str_contains($webRenderer, 'return bodyNodes.concat(actionNodes);')
         && !str_contains($webRenderer, 'var bodyNodes = mediaNodes.concat(contentNodes, actionNodes);'),

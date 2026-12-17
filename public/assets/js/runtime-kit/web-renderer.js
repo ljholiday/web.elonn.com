@@ -960,13 +960,13 @@
         }
 
         /*
-         * One floating panel per panel in state.carryPanels -- an Object World opened on Carry,
-         * or one the member pulled out client-side from a Finding. Both use the same
-         * floatingPanel() the Results pane uses (drag / resize / collapse / z-order via the
-         * generic [data-carry-panel-*] handlers). An opened Object's body leads with its
-         * Collections (replies flow first) and puts working actions at the bottom, with a back
-         * step in the title bar once it has been navigated into; a pulled-out Finding gets a
-         * plain summary + preview.
+         * One floating panel per panel in state.carryPanels -- every Object World currently has
+         * a carry Placement for (SceneModel.carryPanels() keeps exactly those, dropping any
+         * entry local presentation state remembers for an Object that no longer has one). Uses
+         * the same floatingPanel() the Results pane uses (drag / resize / collapse / z-order via
+         * the generic [data-carry-panel-*] handlers). Its body leads with Collections (replies
+         * flow first) and puts working actions at the bottom, with a back step in the title bar
+         * once it has been navigated into.
          */
         function carryPanelNodes(panels) {
             // A panel's presentation lifecycle has ended once it's no longer among the
@@ -991,11 +991,10 @@
                 delete mediaElementsByPanel[panelId];
             });
             return panels.map(function (panel) {
-                var opened = panel.opened === true;
                 // Title bar controls (layout.md, Object presentation): back -- only with a
                 // navigation history -- then collapse, then close (close is floatingPanel's own).
                 var headerActions = [];
-                if (opened && Number(panel.depth || 0) > 0) {
+                if (Number(panel.depth || 0) > 0) {
                     headerActions.push(objectBackButton(panel.object.id));
                 }
                 headerActions.push(collapseButton(panel.id, panel.collapsed === true));
@@ -1010,7 +1009,6 @@
                 return floatingPanel({
                     id: panel.id,
                     objectId: panel.object.id,
-                    className: opened ? 'carry-object-panel--opened' : '',
                     title: panelHeading,
                     closable: true,
                     collapsed: panel.collapsed,
@@ -1020,18 +1018,12 @@
                     height: panel.height,
                     z: panel.z,
                     headerActions: headerActions,
-                    closeLabel: opened && common.text(objectLabels.close_label, '') !== ''
+                    closeLabel: common.text(objectLabels.close_label, '') !== ''
                         ? objectLabels.close_label
                         : 'Close ' + panelHeading,
                     buildContent: function (content) {
-                        if (opened) {
-                            content.dataset.originObject = panel.object.id;
-                            openedObjectBody(panel).forEach(function (node) {
-                                content.appendChild(node);
-                            });
-                            return;
-                        }
-                        carryFindingBody(panel.object).forEach(function (node) {
+                        content.dataset.originObject = panel.object.id;
+                        openedObjectBody(panel).forEach(function (node) {
                             content.appendChild(node);
                         });
                     }
@@ -1080,9 +1072,8 @@
         function openedObjectBody(panel) {
             // An Object whose content.format is drawing_surface (dev.elonn canonical/object.md,
             // Recognized content format: drawing_surface) keeps its current marks preview plus
-            // its own Actions -- same rule carryFindingBody already follows for a
-            // pulled-but-not-opened Finding. Service-neutral: this renders identically for any
-            // Service's drawing surface, not just Paint's.
+            // its own Actions. Service-neutral: this renders identically for any Service's
+            // drawing surface, not just Paint's.
             if (panel.object.format === 'drawing_surface') {
                 return [hostedSurface(panel.object)].concat(actionLinks(panel.object));
             }
@@ -1164,10 +1155,10 @@
             // content to show; its own content.body (any Object, any Service -- dev.elonn
             // canonical/object.md, Content body) or else its summary IS the content in that
             // case, not indexing metadata to suppress. Summary (when shown) precedes Actions,
-            // same ordering carryFindingBody already uses and the 'controls at the bottom'
-            // convention this file follows throughout (e.g. an Action rendered as a form by
-            // actionLinks()/operationForm() -- a reply is an ordinary such Action, not a
-            // special case; dev.elonn canonical/object.md, the generic Finding-and-reply model).
+            // the 'controls at the bottom' convention this file follows throughout (e.g. an
+            // Action rendered as a form by actionLinks()/operationForm() -- a reply is an
+            // ordinary such Action, not a special case; dev.elonn canonical/object.md, the
+            // generic Finding-and-reply model).
             //
             // summary and body are NOT a strict either/or (object.md, Content body: the
             // canonical text fields "remain separate, top-level, and unaffected by body").
@@ -1714,43 +1705,6 @@
             frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
             wrap.appendChild(frame);
             return wrap;
-        }
-
-        /*
-         * The body of a Finding pulled onto Carry (a result with no open operation). Its
-         * content and one place to act on it -- no field dump, no counts, no Visibility /
-         * Permissions rows -- the same rule an opened Object body follows (see layout.md,
-         * Object presentation). A hosted Object keeps its editor surface.
-         */
-        function carryFindingBody(object) {
-            if (object.format === 'drawing_surface') {
-                return [hostedSurface(object)].concat(actionLinks(object));
-            }
-            var nodes = [];
-            if (common.text(object.title, '') !== '') {
-                var title = document.createElement('strong');
-                title.textContent = object.title;
-                nodes.push(title);
-            }
-            // compactBodyText(): object.summary when a Service populated it, else the first
-            // real text in content.body -- the same shared rule objectButton()/
-            // sequenceEntryNode()/rosterEntryNode() use (record 702), so a carried Finding's
-            // body reads the same way a grid/sequence card already does.
-            var summaryText = compactBodyText(object);
-            if (summaryText !== '') {
-                var summary = document.createElement('p');
-                summary.className = 'object-summary';
-                summary.textContent = summaryText;
-                nodes.push(summary);
-            }
-            var preview = imagePreview(object);
-            if (preview) {
-                nodes.push(preview);
-            }
-            containedObjectNodes(object).forEach(function (node) { nodes.push(node); });
-            resourceLinks(object).forEach(function (link) { nodes.push(link); });
-            actionLinks(object).forEach(function (link) { nodes.push(link); });
-            return nodes;
         }
 
         // Renders a drawing_surface Object's current marks generically -- from its

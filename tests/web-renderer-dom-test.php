@@ -242,37 +242,26 @@ function sceneFrom(dataset, carryPanels) {
     && content.textContent.indexOf('Real body text, distinct from the summary.') !== -1);
 }
 
-// Case 7: a Finding pulled onto Carry without being opened (no carry Placement, no own
-// `state`) shows its summary, thumbnail, and actions via carryFindingBody -- never the
-// opened-panel's Collection/member machinery.
+// Case 7: a panel entry with no corresponding carry Placement (no openedObjects entry for
+// its Object -- e.g. local presentation state remembering an Object whose Placement World has
+// since removed) is not rendered at all. The World Dataset alone determines which Objects are
+// placed on Carry; local presentation state never creates, restores, or implies a Placement.
 {
   const dataset = baseDataset({
     id: 'dataset:world:carried-not-opened',
     objects: [{
       id: 'object:carried', type: 'web_result', title: 'Carried result', name: '', summary: 'A carried summary.', description: '',
       content: {body: [{node: 'media', kind: 'image', resource_or_object_ref: 'resource:carried:thumb:1', alt: 'Carried result'}]},
-      resources: [], relationships: [],
-      // An Action is contained within the one Object it applies to (dev.elonn canonical/
-      // action.md, Containment) -- never a separate Dataset-level list matched by target.
-      actions: [{id: 'action:carried:open', type: 'open_object', availability: {state: 'enabled', reason: ''}, content: {label: 'Open result', operation_invocation: {service: 'find.elonn', operation: 'find.open', object_id: 'https://example.com', payload: {}}}}]
+      resources: [], actions: [], relationships: []
     }],
     resources: [{id: 'resource:carried:thumb:1', type: 'resource', content: {kind: 'image', source: 'https://img.example.com/carried.jpg'}}]
-    // Deliberately no placements / own `state`: this Object is NOT opened.
+    // Deliberately no placements / own `state`: this Object has no current carry Placement.
   });
   const scene = sceneFrom(dataset, [{id: 'carry-panel:object:carried', objectId: 'object:carried', x: 0, y: 0, width: 280, height: 160, z: 1, collapsed: false}]);
-  if (scene.carryPanels.length !== 1 || scene.carryPanels[0].opened !== false) {
-    throw new Error('setup: fixture Object was unexpectedly marked opened');
-  }
   renderer.render(scene);
   const panel = rootEl.querySelector('[data-carry-panel-id="carry-panel:object:carried"]');
-  const content = panel ? panel.querySelector('.carry-object-panel__content') : null;
-  check('Case 7 -- a carried-but-unopened Finding shows summary, thumbnail, and its action, without opened-panel Collection chrome',
-    !!content
-    && content.textContent.indexOf('A carried summary.') !== -1
-    && content.querySelector('img') !== null
-    && content.querySelector('img').src === 'https://img.example.com/carried.jpg'
-    && /Open result/.test(content.textContent)
-    && content.querySelector('.object-decomposition') === null);
+  check('Case 7 -- a panel entry for an Object with no current carry Placement renders no panel at all',
+    scene.carryPanels.length === 0 && panel === null);
 }
 
 // Case 8: an in-place navigation step that REPLACES the container's content (Composer::

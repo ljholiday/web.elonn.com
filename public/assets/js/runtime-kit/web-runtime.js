@@ -607,21 +607,28 @@
     }
 
     /*
-     * The set of object panels to show: every Object World placed on Carry (an opened Object),
-     * plus any the member pulled out client-side from a Finding, keyed by object id so persisted
-     * geometry is reused. An opened Object dropped by World (world.close) falls out here.
+     * A carry panel exists for exactly the Objects World currently has a carry Placement for
+     * (state.openedObjects -- StateIndexer's own reading of those Placements, already filtered
+     * to Objects that exist). That list is the only source of *which* panels exist; local
+     * storage is consulted only for *where* a remembered one last sat (position/size/z/
+     * collapsed), never as a second, independent way for a panel to exist. An Object whose
+     * Placement is gone -- world.close removes it unconditionally, even when the Object itself
+     * survives as a kept Finding (Composer::close()) -- has no panel here, full stop; whatever
+     * geometry local storage still remembers for it just sits unused unless that Object is
+     * carry-placed again later. (REGRESSION, found live: treating a locally-remembered entry as
+     * a panel in its own right, filtered only by whether its Object still existed, let a just-
+     * closed Demo beat panel's Object -- kept as a Finding -- reappear as a plain carried-Finding
+     * card right where the closed panel had been, needing a second close for the same Object.)
      */
     function carryPanelSeed() {
-        var byObject = {};
-        var order = [];
+        var geometryByObject = {};
         var topZ = 20;
         loadCarryPanels().forEach(function (panel) {
             var objectId = String(panel && (panel.objectId || panel.id) || '');
-            if (objectId === '' || byObject[objectId]) {
+            if (objectId === '' || geometryByObject[objectId]) {
                 return;
             }
-            byObject[objectId] = Object.assign({}, panel, {id: 'carry-panel:' + objectId, objectId: objectId});
-            order.push(objectId);
+            geometryByObject[objectId] = panel;
             topZ = Math.max(topZ, Number(panel.z || 0));
         });
         // state.workspacePanel is NOT yet set at this point -- carryPanelSeed() runs as part of
@@ -639,34 +646,33 @@
         // was already open (e.g. the Dashboard it was launched from).
         var openedList = (state && state.openedObjects || []);
         var newIndex = 0;
-        openedList.forEach(function (opened, listIndex) {
+        return openedList.map(function (opened, listIndex) {
             var objectId = String(opened.id || '');
             if (objectId === '') {
-                return;
+                return null;
             }
-            if (!byObject[objectId]) {
-                // A freshly opened Object gets room to show a conversation or a browse,
-                // staggered so it clears the Results pane, and a z ABOVE every existing box
-                // and the Results pane -- it opens in front, and its controls actually
-                // receive pointer events. Persisted geometry (a prior drag/resize) wins.
-                newIndex += 1;
-                byObject[objectId] = {
-                    id: 'carry-panel:' + objectId,
-                    objectId: objectId,
-                    x: 24 + newIndex * 24,
-                    y: 88 + newIndex * 24,
-                    width: 400,
-                    height: 420,
-                    z: topZ + (openedList.length - listIndex)
-                };
-                order.push(objectId);
+            var remembered = geometryByObject[objectId];
+            if (remembered) {
+                // Persisted geometry (a prior drag/resize) wins -- only id/objectId/opened
+                // are this function's own concern.
+                return Object.assign({}, remembered, {id: 'carry-panel:' + objectId, objectId: objectId, opened: true});
             }
-            byObject[objectId].opened = true;
-        });
-        return order.filter(function (objectId) {
-            return !!(state && state.indexes && state.indexes.objects[objectId]);
-        }).map(function (objectId) {
-            return byObject[objectId];
+            // A freshly opened Object gets room to show a conversation or a browse, staggered
+            // so it clears the Results pane, and a z ABOVE every existing box and the Results
+            // pane -- it opens in front, and its controls actually receive pointer events.
+            newIndex += 1;
+            return {
+                id: 'carry-panel:' + objectId,
+                objectId: objectId,
+                x: 24 + newIndex * 24,
+                y: 88 + newIndex * 24,
+                width: 400,
+                height: 420,
+                z: topZ + (openedList.length - listIndex),
+                opened: true
+            };
+        }).filter(function (panel) {
+            return panel !== null;
         });
     }
 

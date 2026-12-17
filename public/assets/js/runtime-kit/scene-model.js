@@ -269,6 +269,13 @@
         });
     }
 
+    // A carry panel exists for exactly the Objects World currently has a carry Placement for
+    // (state.openedObjects -- StateIndexer's own reading of those Placements). state.carryPanels
+    // is otherwise only ever Runtime-local presentation state (remembered position/size/z/
+    // collapsed for a panel that already exists) -- never a second, independent way for one to
+    // exist here, regardless of how an entry reached state.carryPanels. An Object with no current
+    // carry Placement has no panel, full stop; this is the single place that enforces it for
+    // every caller, not just the one that normally builds state.carryPanels.
     function carryPanels(state) {
         var openedById = {};
         (state.openedObjects || []).forEach(function (opened) {
@@ -278,23 +285,22 @@
             var objectId = String(panel.objectId || '');
             var object = state.indexes.objects[objectId] || null;
             var opened = openedById[objectId] || null;
-            if (!object) {
+            if (!object || !opened) {
                 return null;
             }
             var view = objectView(state, object, objectId === state.selectedObjectId, true);
             return {
                 id: String(panel.id || ''),
                 object: view,
-                opened: !!opened,
-                title: opened ? common.text(opened.title, view.title) : view.title,
-                depth: opened ? Math.max(0, parseInt(opened.depth, 10) || 0) : 0,
+                title: common.text(opened.title, view.title),
+                depth: Math.max(0, parseInt(opened.depth, 10) || 0),
                 // The member this container has navigated into (World-owned), or ''.
-                subject: opened ? String(opened.subject || '') : '',
+                subject: String(opened.subject || ''),
                 // The semantic region focused within this container's document content
                 // (World-owned, canonical/context.md), or '' for its region list.
-                region: opened ? String(opened.region || '') : '',
-                collections: opened ? openedCollections(state, opened) : [],
-                memberObjects: opened ? openedMemberObjects(state, opened) : [],
+                region: String(opened.region || ''),
+                collections: openedCollections(state, opened),
+                memberObjects: openedMemberObjects(state, opened),
                 x: Number(panel.x || 0),
                 y: Number(panel.y || 0),
                 width: Number(panel.width || 320),

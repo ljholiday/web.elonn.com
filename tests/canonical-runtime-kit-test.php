@@ -248,9 +248,25 @@ if (openedState.openedObjects.length !== 1 || openedState.openedObjects[0].id !=
 if (openedState.openedObjects[0].depth !== 1) throw new Error('per-Object navigation depth was not projected');
 openedState.carryPanels = [{id: 'carry-panel:object:one', objectId: 'object:one', x: 10, y: 10, width: 320, height: 200, z: 21, collapsed: false}];
 const openedScene = runtime.SceneModel.fromState(openedState);
-if (openedScene.carryPanels[0].opened !== true) throw new Error('the opened Object panel was not marked opened');
+if (openedScene.carryPanels.length !== 1) throw new Error('a carry-placed Object with a panel entry was not rendered');
 if (openedScene.carryPanels[0].depth !== 1) throw new Error('the opened Object panel did not carry its navigation depth');
 if ((openedScene.carryPanels[0].collections[0] || {}).id !== 'collection:one') throw new Error('the opened Object panel did not carry its member Collection');
+
+// The World Dataset alone determines which Objects are placed on Carry; local presentation
+// state (the same panel entry, remembered) must never create, restore, or imply a Placement.
+// REGRESSION, found live: an Object World closed (its carry Placement removed) but kept as a
+// Finding still had a panel rendered for it from a locally-remembered entry, needing a second
+// close for the same Object.
+const closedDataset = Object.assign({}, openedDataset, {
+  id: 'dataset:world:closed-but-kept-finding',
+  placements: [],
+  findings: [{id: 'finding:object:one', content: {object: 'object:one'}}]
+});
+const closedState = runtime.StateIndexer.build(runtime.DatasetParser.parse(closedDataset));
+closedState.carryPanels = [{id: 'carry-panel:object:one', objectId: 'object:one', x: 10, y: 10, width: 320, height: 200, z: 21, collapsed: false}];
+const closedScene = runtime.SceneModel.fromState(closedState);
+if (closedScene.carryPanels.length !== 0) throw new Error('a panel was rendered for an Object with no current carry Placement');
+if (closedScene.findings.length !== 1 || closedScene.findings[0].object.id !== 'object:one') throw new Error('the closed Object should still appear as a Finding');
 
 let rejected = false;
 try {
