@@ -1544,13 +1544,15 @@
             }
             autoplayedMediaKeys[key] = true;
             element.autoplay = true;
-            element.muted = true;
             try {
-                // Autoplay blocked by platform policy (no member gesture yet, muted-only
-                // allowed, etc.) is a real, expected possible outcome, not an error to
-                // surface -- the player is already left fully controllable above. A modern
-                // browser's play() returns a rejected Promise for this; an older one returns
-                // undefined synchronously; either is handled the same way here.
+                // Real unmuted autoplay, not forced-muted: forcing element.muted = true here,
+                // with nothing anywhere ever unmuting it, left audio permanently silent even
+                // though native controls stayed available to show it was "playing". Autoplay
+                // blocked by platform policy (no member gesture yet, etc.) is still a real,
+                // expected possible outcome, not an error to surface -- the player is already
+                // left fully controllable above. A modern browser's play() returns a rejected
+                // Promise for this; an older one returns undefined synchronously; either is
+                // handled the same way here.
                 var playResult = element.play ? element.play() : null;
                 if (playResult && typeof playResult.catch === 'function') {
                     playResult.catch(function () {});
