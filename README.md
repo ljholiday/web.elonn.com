@@ -53,6 +53,26 @@ actions as contextual World-dispatched affordances.
 On page load, Web requests `world.restore` so World can return the member's
 current persisted World Dataset without replaying a search or creation command.
 
+## Native media playback
+
+A `media` content node with `playback: "native"` (object.md, Content body)
+renders as a real `<audio>`/`<video>` element, one persistent element per open
+Carry panel, reused across every beat shown in that panel rather than
+recreated on every render. Only its `src` changes when a new beat's media
+resource differs. This is Runtime-specific implementation detail, not a
+canonical Object/Resource guarantee (object.md, Behavior: autoplay is "a
+Runtime implementation heuristic"): recreating the element on every render
+discards its playback state and, in at least one real engine, that engine's
+own granted permission to play audible media without a fresh user gesture —
+reuse avoids both. A panel's element is paused and released once that panel
+no longer appears among the panels being rendered (its presentation lifecycle
+has ended), regardless of why it disappeared.
+
+Browser autoplay policy itself is left alone, not worked around: a `play()`
+call this Runtime makes may still be denied by the real browser (no user
+gesture yet this page load, or an explicit platform-level restriction) — the
+element is always left fully visible and controllable either way.
+
 ## Query input
 
 Web exposes a query composer in the top runtime area. Typing text and pressing

@@ -51,7 +51,17 @@ context.Intl = {
 // Stubbed here, in the test harness only, so Case 11's behavior.autoplay exercises the exact
 // same code path a real browser does (a resolved Promise) instead of this environment gap.
 if (context.window.HTMLMediaElement) {
-  context.window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
+  // Call counts recorded, not just delegated (jsdom's own play()/pause() either reject or
+  // throw "not implemented" rather than behaving like a real media pipeline), so a case can
+  // prove a specific element's play()/pause() was or wasn't actually invoked again, not just
+  // that its resulting .autoplay/.paused attribute happens to look a certain way.
+  context.window.HTMLMediaElement.prototype.play = function () {
+    this.__testPlayCalls = (this.__testPlayCalls || 0) + 1;
+    return Promise.resolve();
+  };
+  context.window.HTMLMediaElement.prototype.pause = function () {
+    this.__testPauseCalls = (this.__testPauseCalls || 0) + 1;
+  };
 }
 
 ['common.js', 'world-client.js', 'dataset-parser.js', 'state-indexer.js', 'scene-model.js', 'web-renderer.js'].forEach((file) => {
@@ -415,17 +425,79 @@ function sceneFrom(dataset, carryPanels) {
   let video = panel ? panel.querySelector('.web-video__native') : null;
   const firstAutoplay = video ? video.autoplay : null;
   const firstLoop = video ? video.loop : null;
-  // Re-render the identical, unchanged Dataset -- the renderer rebuilds this panel's DOM from
-  // scratch either way, so a fresh <video> element exists again regardless; re-query rootEl
-  // rather than reuse the first render's (possibly now-detached) panel/video references.
+  const firstPlayCalls = video ? (video.__testPlayCalls || 0) : -1;
+  // Re-render the identical, unchanged Dataset -- documentMedia() reuses this panel's one
+  // persistent <video> element rather than recreating it (Case 12 asserts that reuse
+  // directly), but still re-query rootEl rather than assume which reference is current.
   renderer.render(panelScene());
   panel = rootEl.querySelector('[data-carry-panel-id="carry-panel:object:clip"]');
   video = panel ? panel.querySelector('.web-video__native') : null;
-  const secondAutoplay = video ? video.autoplay : null;
   const secondLoop = video ? video.loop : null;
-  check('Case 11 -- a media node\'s behavior.loop is true on every render; behavior.autoplay is true the first time only, not retriggered on an unchanged redraw',
-    firstAutoplay === true && firstLoop === true
-    && secondAutoplay === false && secondLoop === true);
+  const secondPlayCalls = video ? (video.__testPlayCalls || 0) : -1;
+  check('Case 11 -- a media node\'s behavior.loop is true on every render; behavior.autoplay\'s play() fires once per referenced media, not retriggered on an unchanged redraw',
+    firstAutoplay === true && firstLoop === true && firstPlayCalls === 1
+    && secondLoop === true && secondPlayCalls === 1);
+}
+
+// Case 12: a panel's native-playback element is the exact same DOM node across beats, its
+// `src` updated rather than the element recreated -- real playback state (and, per README.md,
+// at least one real engine's own autoplay permission) depends on this, not just on the
+// node's rendered appearance matching.
+{
+  const panelId = 'carry-panel:object:beat';
+  const datasetFor = (resourceId, source) => baseDataset({
+    id: 'dataset:world:media-reuse:' + resourceId,
+    objects: [
+      {
+        id: 'object:beat', type: 'test.object', title: 'Beat', name: '', summary: '', description: '',
+        content: {body: [
+          {node: 'media', kind: 'audio', resource_or_object_ref: resourceId, playback: 'native', behavior: {autoplay: true}}
+        ]}, resources: [], relationships: [], actions: []
+      }
+    ],
+    resources: [{id: resourceId, type: 'resource', content: {kind: 'audio', source}}],
+    placements: [{id: 'placement:beat:carry', type: 'carry', content: {object: 'object:beat'}}],
+    context: {focus: {object_id: 'object:beat'}}
+  });
+  const panels = [{id: panelId, objectId: 'object:beat', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}];
+  renderer.render(sceneFrom(datasetFor('resource:beat:1', 'https://media.example.com/beat-1.wav'), panels));
+  let panel = rootEl.querySelector('[data-carry-panel-id="' + panelId + '"]');
+  const firstAudio = panel ? panel.querySelector('.web-video__native') : null;
+  renderer.render(sceneFrom(datasetFor('resource:beat:2', 'https://media.example.com/beat-2.wav'), panels));
+  panel = rootEl.querySelector('[data-carry-panel-id="' + panelId + '"]');
+  const secondAudio = panel ? panel.querySelector('.web-video__native') : null;
+  check('Case 12 -- a panel\'s native-playback element is reused (same node) across two different beats\' media, with .src updated to the second beat\'s resource',
+    !!firstAudio && firstAudio === secondAudio
+    && !!secondAudio && secondAudio.src === 'https://media.example.com/beat-2.wav');
+}
+
+// Case 13: a panel's media stops when its presentation lifecycle ends -- closed, replaced,
+// or otherwise no longer among the panels this Runtime is asked to render -- rather than
+// playing on, detached, forever.
+{
+  const dataset = baseDataset({
+    id: 'dataset:world:media-stop',
+    objects: [
+      {
+        id: 'object:ending', type: 'test.object', title: 'Ending', name: '', summary: '', description: '',
+        content: {body: [
+          {node: 'media', kind: 'audio', resource_or_object_ref: 'resource:ending:1', playback: 'native', behavior: {autoplay: true}}
+        ]}, resources: [], relationships: [], actions: []
+      }
+    ],
+    resources: [{id: 'resource:ending:1', type: 'resource', content: {kind: 'audio', source: 'https://media.example.com/ending.wav'}}],
+    placements: [{id: 'placement:ending:carry', type: 'carry', content: {object: 'object:ending'}}],
+    context: {focus: {object_id: 'object:ending'}}
+  });
+  const panelId = 'carry-panel:object:ending';
+  renderer.render(sceneFrom(dataset, [{id: panelId, objectId: 'object:ending', x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}]));
+  const panel = rootEl.querySelector('[data-carry-panel-id="' + panelId + '"]');
+  const audio = panel ? panel.querySelector('.web-video__native') : null;
+  // The panel is simply absent from this render's own panel list -- the same shape a close,
+  // a completed world.close round trip, or any other removal path all end up in.
+  renderer.render(sceneFrom(dataset, []));
+  check('Case 13 -- a panel no longer being rendered stops its tracked native-playback element',
+    !!audio && audio.__testPauseCalls >= 1);
 }
 
 // Canonical text remains independent even when stale nested fields are present.

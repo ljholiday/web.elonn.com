@@ -26,15 +26,23 @@
         // object.md, Content body; the same resolution Unity/AndroidXR already do).
         var resourcesById = {};
         // Media nodes already autoplayed this session (dev.elonn canonical/object.md,
-        // Behavior -- Trigger semantics): this renderer rebuilds a panel's DOM from scratch
-        // on every render, so a fresh <video>/<audio> element exists every time regardless
-        // of whether behavior.autoplay's own resolved value actually changed. Keyed by the
-        // referenced Resource/Object id (a node's resource_or_object_ref, object.md, Content
-        // body) -- more stable than this node's own position, and this Runtime's own choice
-        // of practical correlation key (object.md, Behavior: "a Runtime implementation
-        // heuristic, not a canonical guarantee"). Persists for the renderer's lifetime so a
-        // later, unrelated redraw never restarts playback for an unchanged request.
+        // Behavior -- Trigger semantics). Keyed by the referenced Resource/Object id (a
+        // node's resource_or_object_ref, object.md, Content body) -- more stable than this
+        // node's own position, and this Runtime's own choice of practical correlation key
+        // (object.md, Behavior: "a Runtime implementation heuristic, not a canonical
+        // guarantee"). Persists for the renderer's lifetime so a later, unrelated redraw
+        // never restarts playback for an unchanged request.
         var autoplayedMediaKeys = {};
+        // One persistent native-playback <audio>/<video> element per open Carry panel,
+        // reused across that panel's own beats instead of recreated on every render --
+        // see README.md, "Native media playback" for why. Keyed by panel id alone: a
+        // beat's content.body carries at most one native-playback media node today, so
+        // there is no real multi-element case to key around, and a position-based key
+        // would be fragile in a way a stable panel id is not (object.md, Content body --
+        // body order is presentation, not identity). Entries are removed and their
+        // element paused in carryPanelNodes() once a panel no longer appears in the
+        // panels this Runtime is asked to render.
+        var mediaElementsByPanel = {};
 
         function status(message, state) {
             if (!nodes.status) {
@@ -961,6 +969,27 @@
          * plain summary + preview.
          */
         function carryPanelNodes(panels) {
+            // A panel's presentation lifecycle has ended once it's no longer among the
+            // panels this render is asked to show -- an explicit close, a completed
+            // world.close round trip, or any other removal path, all land here the same
+            // way, since this is the one place already holding the current, authoritative
+            // panel set. Its persistent media element (if it ever got one) stops instead
+            // of playing on, detached, after its panel is gone.
+            var openPanelIds = {};
+            panels.forEach(function (panel) {
+                openPanelIds[String(panel.id || '')] = true;
+            });
+            Object.keys(mediaElementsByPanel).forEach(function (panelId) {
+                if (openPanelIds[panelId]) {
+                    return;
+                }
+                try {
+                    mediaElementsByPanel[panelId].pause();
+                } catch (error) {
+                    // Nothing left to stop -- fine.
+                }
+                delete mediaElementsByPanel[panelId];
+            });
             return panels.map(function (panel) {
                 var opened = panel.opened === true;
                 // Title bar controls (layout.md, Object presentation): back -- only with a
@@ -1067,7 +1096,7 @@
             // nothing at all). Renders identically to a document member, just as the panel's
             // own content instead of one of several.
             if (isInterpretedDocument(panel.object)) {
-                return [documentNode(panel.object, String(panel.region || ''))];
+                return [documentNode(panel.object, String(panel.region || ''), panel.id)];
             }
             // The Object's own Collections flow first (a conversation's replies, a browse's
             // grouped lists). Its member Objects appear as cards inside those Collections --
@@ -1093,7 +1122,7 @@
                 // a region focus itself.
                 var focusedRegion = String(panel.region || '');
                 return documentMembers.map(function (member) {
-                    return documentNode(member, focusedRegion);
+                    return documentNode(member, focusedRegion, panel.id);
                 });
             }
             var mediaMembers = members.filter(function (member) {
@@ -1170,7 +1199,7 @@
                     summaryNode.textContent = summaryText;
                     bodyNodes.push(summaryNode);
                 }
-                var ownBody = canonicalBodyNodes(bodyObject);
+                var ownBody = canonicalBodyNodes(bodyObject, panel.id);
                 if (ownBody) {
                     bodyNodes = bodyNodes.concat(ownBody);
                 }
@@ -1199,7 +1228,7 @@
          * article; the panel's ordinary back control (present once its depth > 0 -- focusing a
          * region is a real World Dataset navigation step) returns to the list.
          */
-        function documentNode(object, focusedRegion) {
+        function documentNode(object, focusedRegion, panelId) {
             var content = object.content && typeof object.content === 'object' ? object.content : {};
             var regions = Array.isArray(content.regions) ? content.regions : [];
             var article = document.createElement('article');
@@ -1214,7 +1243,7 @@
             });
 
             if (regions.length > 1 && selectedRegion) {
-                contentTreeNodes(Array.isArray(selectedRegion.content) ? selectedRegion.content : [], object).forEach(function (node) {
+                contentTreeNodes(Array.isArray(selectedRegion.content) ? selectedRegion.content : [], object, panelId).forEach(function (node) {
                     article.appendChild(node);
                 });
             } else if (regions.length > 1) {
@@ -1222,7 +1251,7 @@
             } else {
                 // No landmark structure at all: one main region, shown directly -- a region
                 // list of one entry has nothing to choose between.
-                contentTreeNodes(regionContentByKey(regions, 'main'), object).forEach(function (node) {
+                contentTreeNodes(regionContentByKey(regions, 'main'), object, panelId).forEach(function (node) {
                     article.appendChild(node);
                 });
             }
@@ -1305,13 +1334,13 @@
          * fall back to their own existing rule (e.g. the bare summary) instead of rendering
          * an empty wrapper.
          */
-        function canonicalBodyNodes(object) {
+        function canonicalBodyNodes(object, panelId) {
             var content = object && object.content && typeof object.content === 'object' ? object.content : {};
             var body = Array.isArray(content.body) ? content.body : [];
             if (body.length === 0) {
                 return null;
             }
-            return contentTreeNodes(body, object);
+            return contentTreeNodes(body, object, panelId);
         }
 
         /*
@@ -1346,7 +1375,7 @@
             }
         }
 
-        function contentTreeNodes(treeNodes, object) {
+        function contentTreeNodes(treeNodes, object, panelId) {
             var out = [];
             (Array.isArray(treeNodes) ? treeNodes : []).forEach(function (node) {
                 if (!node || typeof node !== 'object') {
@@ -1365,21 +1394,21 @@
                 } else if (kind === 'section') {
                     var section = document.createElement('section');
                     section.className = presentationLayoutClass('web-document__section', node);
-                    contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
+                    contentTreeNodes(Array.isArray(node.content) ? node.content : [], object, panelId).forEach(function (child) {
                         section.appendChild(child);
                     });
                     element = section;
                 } else if (kind === 'media') {
-                    element = documentMedia(node);
+                    element = documentMedia(node, panelId);
                 } else if (kind === 'group') {
                     var group = document.createElement('div');
                     group.className = presentationLayoutClass('web-document__group', node);
-                    contentTreeNodes(Array.isArray(node.content) ? node.content : [], object).forEach(function (child) {
+                    contentTreeNodes(Array.isArray(node.content) ? node.content : [], object, panelId).forEach(function (child) {
                         group.appendChild(child);
                     });
                     element = group;
                 } else if (kind === 'list') {
-                    element = documentList(node, object);
+                    element = documentList(node, object, panelId);
                 } else if (kind === 'action') {
                     // action.md, Containment; object.md, Actions not placed in body: references
                     // one entry in the same Object's own `actions` by id -- rendered exactly
@@ -1402,7 +1431,7 @@
          * each item's own `content` is this same node vocabulary, recursed -- a nested list
          * stays a real nested <ol>/<ul>, not a flattened run of <li>s.
          */
-        function documentList(node, object) {
+        function documentList(node, object, panelId) {
             var items = Array.isArray(node.items) ? node.items : [];
             if (items.length === 0) {
                 return null;
@@ -1411,7 +1440,7 @@
             list.className = 'web-document__list';
             items.forEach(function (item) {
                 var li = document.createElement('li');
-                contentTreeNodes(Array.isArray(item && item.content) ? item.content : [], object).forEach(function (child) {
+                contentTreeNodes(Array.isArray(item && item.content) ? item.content : [], object, panelId).forEach(function (child) {
                     li.appendChild(child);
                 });
                 list.appendChild(li);
@@ -1485,7 +1514,7 @@
          * itself, which would let interpreted source content (html.md) point this Runtime at
          * an arbitrary, unvetted URL.
          */
-        function documentMedia(node) {
+        function documentMedia(node, panelId) {
             var kind = String(node.kind || '');
             var resource = resourcesById[String(node.resource_or_object_ref || '')] || null;
             var source = resource ? common.text(resource.source, '') : '';
@@ -1502,11 +1531,39 @@
             }
             if (kind === 'video' || kind === 'audio' || kind === 'embed') {
                 if (String(node.playback || '') === 'native') {
-                    var element = document.createElement(kind === 'audio' ? 'audio' : 'video');
-                    element.className = 'web-video__native';
-                    element.src = source;
-                    element.controls = true;
-                    element.preload = 'none';
+                    // One element persists per panel (mediaElementsByPanel, declared above)
+                    // across that panel's own beats, rather than a fresh one every render --
+                    // see README.md, "Native media playback". A beat's content.body carries
+                    // at most one such node today; a mismatched tag (e.g. a hypothetical
+                    // audio-to-video change within the same panel) discards the old element
+                    // rather than reusing it wrongly.
+                    var tagName = kind === 'audio' ? 'audio' : 'video';
+                    var key = String(panelId || '');
+                    var element = key !== '' ? mediaElementsByPanel[key] : null;
+                    if (element && element.tagName.toLowerCase() !== tagName) {
+                        try {
+                            element.pause();
+                        } catch (error) {
+                            // Nothing left to stop -- fine.
+                        }
+                        element = null;
+                    }
+                    if (!element) {
+                        element = document.createElement(tagName);
+                        element.className = 'web-video__native';
+                        element.controls = true;
+                        element.preload = 'none';
+                        if (key !== '') {
+                            mediaElementsByPanel[key] = element;
+                        }
+                    }
+                    // Compared against what this Runtime itself last set, not the element's
+                    // own .src getter (which may normalize the string) -- an unchanged beat's
+                    // source is a genuine no-op, never a restart.
+                    if (element.dataset.mediaSource !== source) {
+                        element.dataset.mediaSource = source;
+                        element.src = source;
+                    }
                     applyMediaBehavior(element, node);
                     return element;
                 }
@@ -1520,14 +1577,14 @@
          * object.md, Behavior) on its real <video>/<audio> element. `loop` is a sustained
          * configuration, reapplied every render with no tracking needed -- setting it to the
          * same value repeatedly has no side effect. `autoplay` is a one-shot trigger (Trigger
-         * semantics, same section): this element is freshly created on every render
-         * regardless, so autoplayedMediaKeys (declared above) remembers which referenced
-         * media this Runtime has already started, and only sets `.autoplay`/calls `.play()`
-         * on a genuine transition -- an already-triggered request redraws paused, with its
-         * native controls still available, rather than restarting playback on every unrelated
-         * redraw. A request this Runtime does not honor (autoplay blocked by platform policy,
-         * or simply not yet triggered) still leaves a fully controllable player -- never a
-         * broken or missing one.
+         * semantics, same section): autoplayedMediaKeys (declared above) remembers which
+         * referenced media this Runtime has already started, and only sets `.autoplay`/calls
+         * `.play()` on a genuine transition -- a later redraw of an already-triggered request
+         * (whether on documentMedia()'s reused element or, rarer, a fresh one) leaves it
+         * exactly as it is, rather than restarting playback on every unrelated redraw. A
+         * request this Runtime does not honor (autoplay blocked by platform policy, or simply
+         * not yet triggered) still leaves a fully controllable player -- never a broken or
+         * missing one.
          */
         function applyMediaBehavior(element, node) {
             var behavior = node && typeof node.behavior === 'object' ? node.behavior : null;
