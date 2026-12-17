@@ -72,12 +72,12 @@ $designBaseUrl = rtrim($design['base_url'], '/');
         <h1 class="visually-hidden">Elonn Web Runtime</h1>
 
         <section class="runtime-workspace" aria-label="Elonn runtime workspace">
-            <div class="field-projection" data-field-projection tabindex="0" aria-label="Field projection">
-                <div class="field-projection__sky" aria-hidden="true"></div>
-                <div class="field-projection__grid" aria-hidden="true"></div>
-                <div class="field-projection__horizon" aria-hidden="true"></div>
-                <div class="field-projection__north" aria-hidden="true"><span>N</span></div>
-                <div class="field-projection__objects" data-layer-zone="field:field"></div>
+            <div class="space-projection" data-space-projection tabindex="0" aria-label="Space projection">
+                <div class="space-projection__sky" aria-hidden="true"></div>
+                <div class="space-projection__grid" aria-hidden="true"></div>
+                <div class="space-projection__horizon" aria-hidden="true"></div>
+                <div class="space-projection__north" aria-hidden="true"><span>N</span></div>
+                <div class="space-projection__objects" data-layer-zone="space:space"></div>
             </div>
 
             <div class="carry-panel-stage" data-runtime-carry-panels></div>
@@ -85,7 +85,7 @@ $designBaseUrl = rtrim($design['base_url'], '/');
             <?php if (!$authMode): ?><div data-workspace-panel-mount></div><?php endif; ?>
 
             <div class="runtime-notifications" aria-live="polite">
-                <p class="field-projection__status" data-runtime-status>Preparing runtime request.</p>
+                <p class="space-projection__status" data-runtime-status>Preparing runtime request.</p>
                 <div class="runtime-session" data-runtime-session></div>
             </div>
         </section>

@@ -69,11 +69,18 @@
      */
     function zone(placementType, indexes, dataset) {
         var objectIds = [];
+        // A space Placement's own position (placement.md, Space position) is Placement
+        // content, not Object content -- carried here keyed by object id so scene-model can
+        // attach it to that Object's own view, alongside objectIds rather than instead of it.
+        var positions = {};
         dataset.placements.filter(function (placement) {
             return placement.type === placementType;
         }).forEach(function (placement) {
             if (placement.object_id !== '' && indexes.objects[placement.object_id]) {
                 objectIds.push(placement.object_id);
+                if (placement.position) {
+                    positions[placement.object_id] = placement.position;
+                }
             }
         });
 
@@ -81,7 +88,8 @@
             id: placementType,
             label: placementType,
             role: placementType,
-            objectIds: unique(objectIds)
+            objectIds: unique(objectIds),
+            positions: positions
         };
     }
 

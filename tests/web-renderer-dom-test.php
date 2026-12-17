@@ -512,6 +512,38 @@ for (const title of ['Canonical media title', '']) {
     && !frame.textContent.includes('Stale nested title'));
 }
 
+// Case 14: Space markers render at positions derived from their Objects' own real geographic
+// Placements (dev.elonn canonical/placement.md, Space position), never a hardcoded table.
+// REGRESSION, found live: the Space layer's container never even matched this template's own
+// markup (a stale "field" selector from an unfinished Field -> Space rename), so no Space
+// marker rendered in the DOM at all; separately, had it rendered, every marker's position came
+// from a fixed 5-slot array keyed only by list order, discarding World's real coordinates
+// entirely. A southwest Object and a northeast Object (real, distinct WGS84 coordinates) must
+// land in the southwest and northeast quadrants of the layer respectively, not at two of five
+// fixed spots regardless of where they really are.
+{
+  const dataset = baseDataset({
+    id: 'dataset:world:space-markers',
+    objects: [
+      {id: 'object:southwest', type: 'place', title: 'Southwest place', name: '', summary: '', description: '', content: {}, resources: [], actions: [], relationships: []},
+      {id: 'object:northeast', type: 'place', title: 'Northeast place', name: '', summary: '', description: '', content: {}, resources: [], actions: [], relationships: []}
+    ],
+    placements: [
+      {id: 'placement:southwest:space', type: 'space', content: {object: 'object:southwest', position: {type: 'geographic', latitude: 40.0, longitude: -74.0}}},
+      {id: 'placement:northeast:space', type: 'space', content: {object: 'object:northeast', position: {type: 'geographic', latitude: 41.0, longitude: -73.0}}}
+    ]
+  });
+  renderer.render(sceneFrom(dataset));
+  const markers = Array.from(rootEl.querySelectorAll('.space-marker'));
+  const southwest = markers.find((marker) => marker.dataset.objectId === 'object:southwest');
+  const northeast = markers.find((marker) => marker.dataset.objectId === 'object:northeast');
+  check('Case 14 -- Space markers render at positions derived from real Placement geography, not a hardcoded table',
+    markers.length === 2
+    && !!southwest && !!northeast
+    && southwest.style.left === '15%' && southwest.style.top === '85%'
+    && northeast.style.left === '85%' && northeast.style.top === '15%');
+}
+
 checks.forEach((c) => console.log((c.passed ? 'PASS' : 'FAIL') + ': ' + c.label));
 if (checks.some((c) => !c.passed)) process.exit(1);
 JS;

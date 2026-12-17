@@ -470,7 +470,7 @@ $checks = [
         && !str_contains($template, 'data-layer-zone="carry:bottom_dock"')
         && str_contains($webRenderer, 'scene.findings')
         && str_contains($scripts, 'state: objectState(object.state)')
-        && str_contains($template, 'data-layer-zone="field:field"'),
+        && str_contains($template, 'data-layer-zone="space:space"'),
     'Runtime carries continuity through local Dataset state' => str_contains($scripts, 'runtimeSessionId')
         && str_contains($scripts, 'dataset_id')
         && str_contains($scripts, 'selected_collection_id')
@@ -489,7 +489,7 @@ $checks = [
         && str_contains($webRenderer, 'object-preview')
         && str_contains(read_file($root . '/public/assets/css/runtime.css'), '.object-preview')
         && !str_contains($webRenderer, 'paint.preview'),
-    'Runtime projects Carry Workspace and Field as environment anchors' => str_contains($template, 'data-field-projection')
+    'Runtime projects Carry Workspace and Space as environment anchors' => str_contains($template, 'data-space-projection')
         && str_contains($webRenderer, 'query-composer')
         && str_contains($template, 'data-runtime-carry-panels')
         && str_contains($template, 'data-workspace-panel-mount')

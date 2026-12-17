@@ -75,7 +75,14 @@
                         selected: zoneHasObject(state, zone, state.selectedObjectId),
                         objects: (zone.objectIds || []).map(function (objectId) {
                             var object = state.indexes.objects[String(objectId || '')] || null;
-                            return object ? objectView(state, object, String(object.id || '') === state.selectedObjectId, true) : null;
+                            if (!object) {
+                                return null;
+                            }
+                            var view = objectView(state, object, String(object.id || '') === state.selectedObjectId, true);
+                            // Present only on the space zone's own objects (placement.md,
+                            // Space position) -- never on carry, which has no position.
+                            var position = (zone.positions || {})[String(objectId || '')] || null;
+                            return position ? Object.assign({}, view, {position: position}) : view;
                         }).filter(Boolean)
                     };
                 })

@@ -407,8 +407,14 @@
             }
             // A Space Placement names exactly one Object, never a Collection
             // (dev.elonn canonical/placement.md, Placement identity) -- zone.objects is the
-            // whole list.
-            common.replaceChildren(node, (zone.objects || []).map(spaceMarker));
+            // whole list. spaceProjection() is computed once over that whole list, since each
+            // Object's screen position depends on every other currently-placed Object's real
+            // coordinates (a shared best fit), not just its own.
+            var objects = zone.objects || [];
+            var positions = spaceProjection(objects);
+            common.replaceChildren(node, objects.map(function (object, index) {
+                return spaceMarker(object, positions[index]);
+            }));
         }
 
         function collections(items, mode) {
@@ -922,14 +928,13 @@
             return image;
         }
 
-        function spaceMarker(object, index) {
+        function spaceMarker(object, position) {
             var marker = document.createElement('button');
             var target = document.createElement('span');
             var dot = document.createElement('span');
             var label = document.createElement('span');
             var type = document.createElement('span');
             var title = document.createElement('strong');
-            var position = fieldPosition(index);
             marker.type = 'button';
             marker.className = 'space-marker';
             marker.dataset.objectId = object.id;
@@ -948,15 +953,42 @@
             return marker;
         }
 
-        function fieldPosition(index) {
-            var positions = [
-                {left: 58, top: 43},
-                {left: 35, top: 55},
-                {left: 72, top: 57},
-                {left: 48, top: 64},
-                {left: 82, top: 45}
-            ];
-            return positions[index % positions.length];
+        /*
+         * Projects each Space-placed Object's real geographic position (dev.elonn canonical/
+         * placement.md, Space position -- WGS84 latitude/longitude, the only geometry a space
+         * Placement carries) onto this layer's flat display: a linear best fit over the
+         * currently-placed set, north up, padded off the edges so a marker's label never clips
+         * the container. An Object with no position (a non-conformant producer -- World itself
+         * never omits one) or a set with zero spread in a dimension centers on that dimension
+         * rather than dividing by zero; it never substitutes an arbitrary position of its own.
+         */
+        function spaceProjection(objects) {
+            var positions = objects.map(function (object) {
+                return object.position || null;
+            });
+            var known = positions.filter(Boolean);
+            if (known.length === 0) {
+                return positions.map(function () {
+                    return {left: 50, top: 50};
+                });
+            }
+            var lats = known.map(function (point) { return point.latitude; });
+            var lons = known.map(function (point) { return point.longitude; });
+            var minLat = Math.min.apply(null, lats);
+            var maxLat = Math.max.apply(null, lats);
+            var minLon = Math.min.apply(null, lons);
+            var maxLon = Math.max.apply(null, lons);
+            var latSpread = maxLat - minLat;
+            var lonSpread = maxLon - minLon;
+            return positions.map(function (point) {
+                if (!point) {
+                    return {left: 50, top: 50};
+                }
+                var left = lonSpread === 0 ? 50 : 15 + ((point.longitude - minLon) / lonSpread) * 70;
+                // Screen top increases downward; latitude increases northward, so north stays up.
+                var top = latSpread === 0 ? 50 : 15 + ((maxLat - point.latitude) / latSpread) * 70;
+                return {left: left, top: top};
+            });
         }
 
         /*

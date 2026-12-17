@@ -158,14 +158,26 @@
          * dev.elonn canonical/placement.md, Placement identity: a Placement names exactly one
          * Object, never a Collection. World never emits a placement whose content names a
          * Collection (Contract/DatasetValidator rejects it), so this reads only `content.object`.
+         *
+         * A `space` Placement's own anchor (placement.md, Space position) is independent of
+         * anything the placed Object itself carries for descriptive purposes -- World never
+         * emits one without both WGS84 coordinates present, so a malformed/partial position
+         * here means a non-conformant producer, not a shape this Runtime should patch over with
+         * a guess; it is read as absent (null) rather than fabricated.
          */
         placements: function (dataset) {
             return dataset.placements.filter(isObject).map(function (placement) {
                 var content = placement.content && typeof placement.content === 'object' ? placement.content : {};
+                var rawPosition = content.position && typeof content.position === 'object' ? content.position : null;
+                var position = rawPosition && String(rawPosition.type || '') === 'geographic'
+                    && typeof rawPosition.latitude === 'number' && typeof rawPosition.longitude === 'number'
+                    ? {latitude: rawPosition.latitude, longitude: rawPosition.longitude}
+                    : null;
                 return {
                     id: String(placement.id || ''),
                     type: String(placement.type || ''),
-                    object_id: String(content.object || '')
+                    object_id: String(content.object || ''),
+                    position: position
                 };
             }).filter(function (placement) {
                 return placement.id !== '' && ['carry', 'space'].indexOf(placement.type) !== -1;

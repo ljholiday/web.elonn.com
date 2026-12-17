@@ -194,6 +194,33 @@ state.carryPanels = [{
 const staleCarryScene = runtime.SceneModel.fromState(state);
 if (staleCarryScene.carryPanels.length !== 0) throw new Error('stale local carry panel snapshot was rendered without a Dataset Object');
 
+// A space Placement's own geographic anchor (dev.elonn canonical/placement.md, Space
+// position) survives parse -> index -> scene intact, as real WGS84 coordinates -- never
+// replaced with a Runtime-invented position. REGRESSION, found live: this Runtime had been
+// positioning every Space marker from a hardcoded array keyed only by list index, discarding
+// World's own validated geometry entirely.
+const spaceDataset = Object.assign({}, dataset, {
+  id: 'dataset:world:space',
+  objects: [{id: 'object:placed', type: 'place', content: {name: 'A real place'}}],
+  collections: [],
+  placements: [{
+    id: 'placement:placed:space',
+    type: 'space',
+    content: {object: 'object:placed', position: {type: 'geographic', latitude: 40.0, longitude: -74.0}}
+  }],
+  context: {focus: {object_id: ''}}
+});
+const spaceState = runtime.StateIndexer.build(runtime.DatasetParser.parse(spaceDataset));
+const spaceZone = spaceState.layers.find((layer) => layer.id === 'space').zones[0];
+if (spaceZone.objectIds[0] !== 'object:placed') throw new Error('the space-placed Object was not indexed onto the space zone');
+if (spaceZone.positions['object:placed'].latitude !== 40.0 || spaceZone.positions['object:placed'].longitude !== -74.0) throw new Error('the space Placement\'s own position was not carried onto its zone');
+const spaceScene = runtime.SceneModel.fromState(spaceState);
+const spaceSceneObject = spaceScene.layers.find((layer) => layer.id === 'space').zones[0].objects[0];
+if (!spaceSceneObject || !spaceSceneObject.position) throw new Error('the space Placement\'s position was not projected onto the scene');
+if (spaceSceneObject.position.latitude !== 40.0 || spaceSceneObject.position.longitude !== -74.0) throw new Error('the scene carried the wrong position for the space-placed Object');
+const carrySceneLayer = spaceScene.layers.find((layer) => layer.id === 'carry');
+if (carrySceneLayer.zones[0].objects.some((object) => 'position' in object)) throw new Error('carry objects must never carry a position -- only space Placements have one');
+
 // Unplaced content is Findings, presented in the Results pane -- not on a layer (dev.elonn
 // canonical/layout.md). It belongs to no opened Object.
 const findingsDataset = Object.assign({}, dataset, {
