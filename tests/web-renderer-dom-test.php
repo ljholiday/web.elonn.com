@@ -544,6 +544,54 @@ for (const title of ['Canonical media title', '']) {
     && northeast.style.left === '85%' && northeast.style.top === '15%');
 }
 
+// Case 15: a compact card's body-fallback text (compactBodyText(), no summary set) truncates a
+// long content.body paragraph to a one-line excerpt, word-boundary cut, ending in a single
+// ellipsis -- the gap decision.summary_is_descriptive_not_a_content_excerpt_20261024 (record
+// 707) already called out as intended ("a compact card preview MAY derive a ONE-LINE excerpt")
+// but the original implementation never enforced: a Demo presentation beat's own multi-sentence
+// narration (left in content.body, summary deliberately blank) rendered in full in the
+// member's Findings list. A real summary, by contrast, is never truncated here -- it is already
+// the Service's own condensed account.
+{
+  const longNarration = 'Welcome to Elonn. Your world, your people, your possibilities. '
+    + "Let's start simple -- try asking me to find coffee shops in Seattle, then open one of "
+    + 'the results to see more, and keep exploring from there as long as you like.';
+  const dataset = baseDataset({
+    id: 'dataset:world:long-narration',
+    objects: [{
+      id: 'object:beat', type: 'demo.presentation', title: 'Guided Walkthrough', name: '', summary: '', description: '',
+      content: {body: [{node: 'paragraph', text: longNarration}]},
+      resources: [], actions: [], relationships: []
+    }],
+    findings: [{id: 'finding:object:beat', content: {object: 'object:beat'}}]
+  });
+  renderer.render(sceneFrom(dataset));
+  const card = rootEl.querySelector('[data-object-id="object:beat"]');
+  const bodyEl = card ? card.querySelector('.object-summary') : null;
+  const bodyText = bodyEl ? bodyEl.textContent : '';
+  check('Case 15 -- a compact card truncates a long content.body fallback to a one-line excerpt ending in an ellipsis, not the full text',
+    !!bodyEl
+    && bodyText.length > 0 && bodyText.length <= 161
+    && bodyText.indexOf('\u2026') === bodyText.length - 1
+    && longNarration.indexOf(bodyText.slice(0, -1).trim()) === 0
+    && bodyText !== longNarration);
+  const summaryDataset = baseDataset({
+    id: 'dataset:world:long-summary',
+    objects: [{
+      id: 'object:summary', type: 'mind.reasoning', title: '', name: '',
+      summary: 'A'.repeat(200), description: '',
+      content: {body: [{node: 'paragraph', text: 'Irrelevant body text.'}]},
+      resources: [], actions: [], relationships: []
+    }],
+    findings: [{id: 'finding:object:summary', content: {object: 'object:summary'}}]
+  });
+  renderer.render(sceneFrom(summaryDataset));
+  const summaryCard = rootEl.querySelector('[data-object-id="object:summary"]');
+  const summaryBodyEl = summaryCard ? summaryCard.querySelector('.object-summary') : null;
+  check('Case 15b -- a real summary, however long, is shown in full, never truncated -- only the body fallback is',
+    !!summaryBodyEl && summaryBodyEl.textContent === 'A'.repeat(200));
+}
+
 checks.forEach((c) => console.log((c.passed ? 'PASS' : 'FAIL') + ': ' + c.label));
 if (checks.some((c) => !c.passed)) process.exit(1);
 JS;

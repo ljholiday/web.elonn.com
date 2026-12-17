@@ -511,18 +511,46 @@
             return node ? common.text(node.text, '') : '';
         }
 
+        // A compact card has limited space for the body-fallback text below, unlike summary,
+        // which a Service authors deliberately short (object.md, Canonical text fields: "a
+        // condensed account"). A body-derived fallback carries no such guarantee -- a
+        // conversation message's own text is naturally short, but nothing stops a longer
+        // content.body paragraph (a demo beat's full narration, for example) from reaching this
+        // same path. Cut at a word boundary at or before COMPACT_BODY_TEXT_LIMIT characters,
+        // never mid-word, marked with a single ellipsis -- a presentation-level truncation of
+        // Body text for a space-constrained preview (object.md, Additional text fields: excerpt
+        // and snippet: "unrelated to [the canonical fields]... that is Runtime presentation
+        // choice over content.body"). Text at or under the limit is returned unchanged.
+        var COMPACT_BODY_TEXT_LIMIT = 160;
+
+        function truncatedBodyExcerpt(text) {
+            if (text.length <= COMPACT_BODY_TEXT_LIMIT) {
+                return text;
+            }
+            var cut = text.slice(0, COMPACT_BODY_TEXT_LIMIT);
+            var lastSpace = cut.lastIndexOf(' ');
+            if (lastSpace > 0) {
+                cut = cut.slice(0, lastSpace);
+            }
+            return cut.replace(/[.,;:!?]+$/, '') + '\u2026';
+        }
+
         /*
          * The one shared rule for what a compact Object card (grid, sequence row, roster row
          * alike) shows as its condensed text, so the three never drift into independent
          * partial reimplementations of the same canonical presentation contract again (the
          * exact gap that let sequenceEntryNode()'s own ad hoc content.body handling regress
          * unnoticed). object.summary is the canonical condensed account (object.md, Canonical
-         * text fields) and wins whenever a Service actually populated it; a Service that
-         * deliberately leaves summary blank because content.body already IS the Object's only
-         * real content (e.g. a conversation message, whose own documented reasoning is that no
-         * condensed account distinct from its body exists) has no fabricated fallback invented
-         * here, only the body's own first real text, the same
-         * text a full body render would show first. Neither exists -> blank, same as today.
+         * text fields) and wins whenever a Service actually populated it, shown in full --
+         * summary is already the Service's own condensed account, never truncated here. A
+         * Service that deliberately leaves summary blank because content.body already IS the
+         * Object's only real content (e.g. a conversation message, whose own documented
+         * reasoning is that no condensed account distinct from its body exists) has no
+         * fabricated fallback invented here, only the body's own first real text, truncated to
+         * a one-line excerpt (truncatedBodyExcerpt(), above) for this condensed presentation --
+         * the full text still renders in full wherever the Object is opened
+         * (openedObjectBody()/canonicalBodyNodes()), unaffected by this. Neither summary nor
+         * body exists -> blank, same as today.
          */
         function compactBodyText(object) {
             var summary = common.text(object && object.summary, '');
@@ -530,7 +558,7 @@
                 return summary;
             }
             var content = object && object.content && typeof object.content === 'object' ? object.content : {};
-            return firstBodyText(content.body);
+            return truncatedBodyExcerpt(firstBodyText(content.body));
         }
 
         function sequenceEntryNode(object, mode) {
