@@ -1516,18 +1516,22 @@
         }
 
         /*
-         * A `media` node's own `behavior.loop`/`behavior.autoplay` (dev.elonn canonical/
-         * object.md, Behavior) on its real <video>/<audio> element. `loop` is a sustained
-         * configuration, reapplied every render with no tracking needed -- setting it to the
-         * same value repeatedly has no side effect. `autoplay` is a one-shot trigger (Trigger
-         * semantics, same section): this element is freshly created on every render
-         * regardless, so autoplayedMediaKeys (declared above) remembers which referenced
-         * media this Runtime has already started, and only sets `.autoplay`/calls `.play()`
-         * on a genuine transition -- an already-triggered request redraws paused, with its
-         * native controls still available, rather than restarting playback on every unrelated
-         * redraw. A request this Runtime does not honor (autoplay blocked by platform policy,
-         * or simply not yet triggered) still leaves a fully controllable player -- never a
-         * broken or missing one.
+         * A `media` node's own `behavior.loop`/`behavior.autoplay`/`behavior.controls`
+         * (dev.elonn canonical/object.md, Behavior) on its real <video>/<audio> element.
+         * `loop` and `controls` are sustained configuration, reapplied every render with no
+         * tracking needed -- setting either to the same value repeatedly has no side effect.
+         * `autoplay` is a one-shot trigger (Trigger semantics, same section): this element is
+         * freshly created on every render regardless, so autoplayedMediaKeys (declared above)
+         * remembers which referenced media this Runtime has already started, and only sets
+         * `.autoplay`/calls `.play()` on a genuine transition -- an already-triggered request
+         * redraws paused, with its controls (if shown) still available, rather than
+         * restarting playback on every unrelated redraw.
+         *
+         * `controls: false` hides the element's native controls, but never at the cost of
+         * leaving the member no way to start playback (object.md, Behavior): autoplay is
+         * requested unmuted, and only if the platform actually blocks it does this fall back
+         * to showing controls, so a blocked autoplay still leaves a real, member-operable
+         * player rather than silent, uncontrollable audio.
          */
         function applyMediaBehavior(element, node) {
             var behavior = node && typeof node.behavior === 'object' ? node.behavior : null;
@@ -1535,6 +1539,7 @@
                 return;
             }
             element.loop = behavior.loop === true;
+            element.controls = behavior.controls !== false;
             if (behavior.autoplay !== true) {
                 return;
             }
@@ -1544,21 +1549,23 @@
             }
             autoplayedMediaKeys[key] = true;
             element.autoplay = true;
-            element.muted = true;
+            function showControlsAsFallback() {
+                // The platform blocked unmuted autoplay (no member gesture yet, etc.) -- never
+                // leave a silent, uncontrollable player: fall back to showing controls so the
+                // member has a way to start it themselves, even when behavior.controls
+                // requested them hidden.
+                element.controls = true;
+            }
             try {
-                // Autoplay blocked by platform policy (no member gesture yet, muted-only
-                // allowed, etc.) is a real, expected possible outcome, not an error to
-                // surface -- the player is already left fully controllable above. A modern
-                // browser's play() returns a rejected Promise for this; an older one returns
-                // undefined synchronously; either is handled the same way here.
+                // A modern browser's play() returns a rejected Promise when autoplay is
+                // blocked; an older one returns undefined synchronously or throws -- all
+                // handled the same way here.
                 var playResult = element.play ? element.play() : null;
                 if (playResult && typeof playResult.catch === 'function') {
-                    playResult.catch(function () {});
+                    playResult.catch(showControlsAsFallback);
                 }
             } catch (error) {
-                // Some environments (a platform with no media pipeline at all) throw
-                // synchronously instead of rejecting -- still not a reason to surface an
-                // error for an optional, best-effort behavior request.
+                showControlsAsFallback();
             }
         }
 
