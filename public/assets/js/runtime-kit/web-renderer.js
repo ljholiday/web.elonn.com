@@ -8,6 +8,7 @@
 
     window.ElonnWorldRuntime.WebRenderer = function (root) {
         var worldBaseUrl = String(root.dataset.worldBaseUrl || '').replace(/\/+$/, '');
+        var designBaseUrl = String(root.dataset.designBaseUrl || '').replace(/\/+$/, '');
         var nodes = {
             status: root.querySelector('[data-runtime-status]'),
             workspace: null,
@@ -306,6 +307,7 @@
                 barClass: 'workspace-results-panel__bar',
                 contentClassName: 'workspace-results-panel__content',
                 title: common.text(find.title, 'Find'),
+                icon: brandIconNode(),
                 closable: false,
                 collapsed: options.collapsed === true,
                 x: options.x,
@@ -959,6 +961,28 @@
             });
             row.appendChild(column);
             return row;
+        }
+
+        /*
+         * Entry (the workspace results panel) is this Runtime's own persistent chrome, not a
+         * presentation of any one World Dataset/Object -- it exists before a member has searched
+         * at all, so it has no Object to resolve a content.target icon from. Its header icon is
+         * Elonn's own brand mark instead, the same canonical asset runtime.php already points
+         * the page's own favicon/apple-touch-icon/og:image at (designBaseUrl + '/assets/logos/
+         * elonn-logo.png'), sized identically to every other panel header icon (see
+         * .carry-object-panel__bar .object-preview in runtime.css, 42px -- elonn.com's own
+         * header "brand img" convention, sampled live 2026-12-18).
+         */
+        function brandIconNode() {
+            if (!designBaseUrl) {
+                return null;
+            }
+            var image = document.createElement('img');
+            image.className = 'object-preview';
+            image.src = designBaseUrl + '/assets/logos/elonn-logo.png';
+            image.alt = 'Elonn';
+            image.loading = 'lazy';
+            return image;
         }
 
         /*

@@ -66,6 +66,7 @@ $designBaseUrl = rtrim($design['base_url'], '/');
         data-world-runtime
         data-world-base-url="<?= htmlspecialchars($world['base_url'], ENT_QUOTES, 'UTF-8') ?>"
         data-api-base-url="<?= htmlspecialchars($api['base_url'], ENT_QUOTES, 'UTF-8') ?>"
+        data-design-base-url="<?= htmlspecialchars($designBaseUrl, ENT_QUOTES, 'UTF-8') ?>"
         <?php if ($authMode): ?>data-auth-mode="login"<?php endif; ?>
         data-runtime-name="web"
     >
