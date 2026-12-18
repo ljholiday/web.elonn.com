@@ -181,6 +181,14 @@
             if (close) {
                 actions.appendChild(close);
             }
+            // Where a logo (or any Object's own small identifying image) belongs: fixed,
+            // beside its own title, never inline as scrolling content -- the one other place
+            // this Runtime shows an Object's own preview image at all (objectButton() et al,
+            // compactPreviewRow()), same icon-left convention, same imagePreview() source.
+            if (config.icon) {
+                config.icon.classList.add('carry-object-panel__icon');
+                header.appendChild(config.icon);
+            }
             header.appendChild(title);
             header.appendChild(actions);
             return header;
@@ -219,6 +227,7 @@
 
             article.appendChild(panelHeader({
                 title: config.title,
+                icon: config.icon,
                 barClass: config.barClass,
                 headerDataset: 'carryPanelTitle',
                 headerDatasetValue: config.id,
@@ -736,17 +745,19 @@
             entry.dataset.objectId = object.id;
             entry.dataset.objectType = object.type;
             entry.setAttribute('aria-pressed', object.selected ? 'true' : 'false');
-            if (preview && mode !== 'compact') {
-                entry.appendChild(preview);
-            }
             name.className = 'world-roster-entry__name';
             name.textContent = object.title;
-            entry.appendChild(name);
             var metaText = compactBodyText(object);
-            if (metaText !== '' && mode !== 'compact') {
-                meta.className = 'world-roster-entry__meta';
-                meta.textContent = metaText;
-                entry.appendChild(meta);
+            if (mode === 'compact') {
+                entry.appendChild(name);
+            } else {
+                var textChildren = [name];
+                if (metaText !== '') {
+                    meta.className = 'world-roster-entry__meta';
+                    meta.textContent = metaText;
+                    textChildren.push(meta);
+                }
+                entry.appendChild(compactPreviewRow(preview, textChildren));
             }
             if (object.availability.state !== 'enabled') {
                 entry.appendChild(badge(object.availability.state));
@@ -789,12 +800,14 @@
             if (mode !== 'compact') {
                 button.appendChild(type);
             }
-            if (preview && mode !== 'compact') {
-                button.appendChild(preview);
-            }
-            button.appendChild(title);
-            if (summaryText !== '' && mode !== 'compact') {
-                button.appendChild(summary);
+            if (mode === 'compact') {
+                button.appendChild(title);
+            } else {
+                var textChildren = [title];
+                if (summaryText !== '') {
+                    textChildren.push(summary);
+                }
+                button.appendChild(compactPreviewRow(preview, textChildren));
             }
             if (mode !== 'compact') {
                 cardLinks(object).forEach(function (link) {
@@ -883,8 +896,27 @@
             return image;
         }
 
+        /*
+         * content.target (kind: asset) is not a cross-Service canonical field -- today it is
+         * Demo's own beat vocabulary (demo.md, Representation), a declared brand/icon asset
+         * distinct from narrative content, never duplicated into a body media node. Honored
+         * here generically (any Object carrying this shape, not an object.type/Service check)
+         * rather than teaching this generic resolver about Demo by name, so any future Service
+         * wanting the same "this is my own icon, not body content" distinction can use the
+         * identical shape without a Runtime change. An Object with no target (everything else
+         * on the platform today) falls through unchanged to the first eligible image media
+         * node in content.body, in document order (decision.thumbnail_is_a_media_node_not_a_
+         * canonical_field_20261024) -- purely additive, nothing here narrows that path.
+         */
         function firstEligibleImageMediaResource(object) {
             var content = object && object.content && typeof object.content === 'object' ? object.content : {};
+            var target = content.target && typeof content.target === 'object' ? content.target : null;
+            if (target && String(target.kind || '') === 'asset') {
+                var targetResource = resourcesById[String(target.resource_or_object_ref || '')] || null;
+                if (targetResource) {
+                    return targetResource;
+                }
+            }
             var body = Array.isArray(content.body) ? content.body : [];
             var node = firstImageMediaNode(body);
             if (!node) {
@@ -897,6 +929,36 @@
             return firstMatchingBodyNode(nodes, function (node) {
                 return String(node.node || '') === 'media' && String(node.kind || '') === 'image';
             });
+        }
+
+        /*
+         * The one generic compact-card row every compact Object presentation uses
+         * (objectButton/rosterEntryNode/containedObjectButton): a preview image, when one
+         * resolves, sits beside its own text column -- never above or below it, and never a
+         * different layout because of which Object/Collection/Service it belongs to (the
+         * same governing thumbnail policy imagePreview() itself already follows: one generic
+         * rule, no per-type branching). No eligible preview -- textChildren render exactly
+         * as they would have on their own; no empty row wrapper for nothing to sit beside.
+         */
+        function compactPreviewRow(preview, textChildren) {
+            if (!preview) {
+                var fragment = document.createDocumentFragment();
+                textChildren.forEach(function (child) {
+                    fragment.appendChild(child);
+                });
+                return fragment;
+            }
+            var row = document.createElement('div');
+            var column = document.createElement('div');
+            row.className = 'object-preview-row';
+            column.className = 'object-preview-row__text';
+            preview.classList.add('object-preview--inline');
+            row.appendChild(preview);
+            textChildren.forEach(function (child) {
+                column.appendChild(child);
+            });
+            row.appendChild(column);
+            return row;
         }
 
         /*
@@ -1070,6 +1132,7 @@
                     id: panel.id,
                     objectId: panel.object.id,
                     title: panelHeading,
+                    icon: imagePreview(panel.object),
                     closable: true,
                     collapsed: panel.collapsed,
                     x: panel.x,
@@ -1851,17 +1914,15 @@
             button.dataset.objectId = object.id;
             type.className = 'object-type';
             type.textContent = object.type;
-            if (preview) {
-                button.appendChild(preview);
-            }
             title.textContent = object.title;
             summary.className = 'object-summary';
             summary.textContent = summaryText;
             button.appendChild(type);
-            button.appendChild(title);
+            var textChildren = [title];
             if (summaryText !== '') {
-                button.appendChild(summary);
+                textChildren.push(summary);
             }
+            button.appendChild(compactPreviewRow(preview, textChildren));
             return button;
         }
 

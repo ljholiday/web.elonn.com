@@ -434,14 +434,15 @@ input {
 }
 
 .carry-object-panel__bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
     align-items: stretch;
     border-bottom: 1px solid rgba(255, 214, 165, 0.4);
     touch-action: none;
 }
 
 .carry-object-panel__title {
+    flex: 1 1 auto;
+    min-width: 0;
     margin: 0;
     padding: 10px 12px;
     color: var(--color-text, #eefaf8);
@@ -454,7 +455,18 @@ input {
     white-space: nowrap;
 }
 
+/* Where a logo always sits -- fixed beside its own title, never inline as scrolling
+   content (web-renderer.js panelHeader()). Layout only; its actual size cap is the
+   .carry-object-panel__bar .object-preview rule below, grouped with this Runtime's other
+   preview-cap overrides. */
+.carry-object-panel__icon {
+    flex: 0 0 auto;
+    align-self: center;
+    margin-left: 10px;
+}
+
 .carry-object-panel__actions {
+    flex: 0 0 auto;
     display: flex;
     align-items: stretch;
 }
@@ -747,6 +759,54 @@ figure {
     background-color: rgba(255, 255, 255, 0.94);
     background-position: 0 0, 0 6px, 6px -6px, -6px 0;
     background-size: 12px 12px;
+}
+
+/* The one generic compact-card row (objectButton/rosterEntryNode/containedObjectButton,
+   web-renderer.js's compactPreviewRow()): a preview sits to the left of its own text
+   column, industry-normal icon-left/text-right -- never a different layout because of
+   which Object/Collection/Service it belongs to (same governing policy imagePreview()
+   itself already follows). */
+.object-preview-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.object-preview-row__text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+/* Same .object-preview rule as everywhere else -- this context just has less available
+   space (an inline row beside text), so the cap is smaller. Not a different thumbnail
+   convention, the same contain/no-crop/no-upscale behavior with a tighter max. Scoped with
+   a descendant selector (matching .world-sequence-entry__preview .object-preview and
+   .carry-object-panel__bar .object-preview), not a bare .object-preview--inline selector,
+   so this cap keeps winning over .object-preview's own equal-specificity max-height
+   regardless of which rule a future edit happens to place first in this file. */
+.object-preview-row .object-preview--inline {
+    max-width: 64px;
+    max-height: 64px;
+    flex-shrink: 0;
+}
+
+/* A descendant selector, not a second max-height/max-width declaration on
+   .carry-object-panel__icon alone, because .object-preview's own generic max-height:120px
+   (above) has equal specificity and would otherwise win this property by source order
+   regardless of intent -- the same reason .world-sequence-entry__preview .object-preview
+   and .object-preview-row .object-preview--inline (above) also use this pattern. Declared
+   after .object-preview, too, the same as those two, rather than relying on specificity
+   alone to win a tie a future edit could otherwise reorder by accident. 42px: elonn.com's
+   own header brand mark (.brand img, design/css/components.css) is a fixed 42x42 icon
+   beside its title text -- sampled against a dozen other sites' own header logos (Hacker
+   News 18px, Notion 32px, Mozilla's nav wordmark 24px tall, its own menu icons 32px,
+   favicons generally 16-32px); a small fixed icon beside a title, nowhere near a card
+   thumbnail's own size, is the universal convention, and 42px sits squarely inside it. */
+.carry-object-panel__bar .object-preview {
+    max-width: 42px;
+    max-height: 42px;
 }
 
 .world-sequence-flow {
@@ -1160,9 +1220,17 @@ figure {
     color: var(--color-text, #eefaf8);
 }
 
+/* An inline content image reads as part of the body text flow, not a full-bleed banner --
+   capped the same way every other media/image this Runtime shows is (.object-preview,
+   AndroidXR's own BodyMedia()/MediaObjectBody() caps), never left to its own native pixel
+   size regardless of how large that is. */
 .web-document__image {
+    display: block;
     max-width: 100%;
+    max-height: 220px;
+    width: auto;
     height: auto;
+    object-fit: contain;
     border-radius: var(--radius-sm, 4px);
 }
 
