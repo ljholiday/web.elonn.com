@@ -1,7 +1,7 @@
 /*
  * World client boundary.
  *
- * The browser runtime talks only to POST /world/call.
+ * The browser runtime talks only to World.
  */
 (function () {
     'use strict';
@@ -67,7 +67,8 @@
                 // a real, controllable <audio> element with behavior.autoplay/loop honored
                 // (dev.elonn canonical/audio.md) -- general-purpose, not added for any one
                 // Service. True from the start; nothing here was built to reach this.
-                native_audio_playback: true
+                native_audio_playback: true,
+                relationship_resource_delivery: true
             };
         }
 

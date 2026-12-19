@@ -26,6 +26,8 @@
         // focused Object's own narrower `resources[]` ref list (dev.elonn canonical/
         // object.md, Content body; the same resolution Unity/AndroidXR already do).
         var resourcesById = {};
+        var deliveryRelationships = [];
+        var protectedMedia = new Set();
         // Media nodes already autoplayed this session (dev.elonn canonical/object.md,
         // Behavior -- Trigger semantics). Keyed by the referenced Resource/Object id (a
         // node's resource_or_object_ref, object.md, Content body) -- more stable than this
@@ -55,6 +57,7 @@
 
         function render(scene, options) {
             resourcesById = scene.resourcesById && typeof scene.resourcesById === 'object' ? scene.resourcesById : {};
+            deliveryRelationships = scene.deliveryRelationships || [];
             options = options && typeof options === 'object' ? options : {};
             var workspaceOptions = options.workspace || {};
             var zoneMap = zonesByKey(scene.layers || []);
@@ -73,6 +76,15 @@
             renderSpace(nodes.space, zoneMap['space:space']);
             common.replaceChildren(nodes.carryPanels, carryPanelNodes(scene.carryPanels || []));
             common.replaceChildren(nodes.statusRows, (scene.status || []).map(statusNode));
+            protectedMedia.forEach(function (element) {
+                if (!element.isConnected) {
+                    element.removeAttribute('src');
+                    if (typeof element.load === 'function') {
+                        element.load();
+                    }
+                    protectedMedia.delete(element);
+                }
+            });
         }
 
         /*
@@ -892,7 +904,7 @@
             }
             var image = document.createElement('img');
             image.className = 'object-preview';
-            image.src = src;
+            setMediaSource(image, src, resource.protectedDelivery);
             image.alt = common.text(content.label, common.text(resource.label, ''));
             image.loading = 'lazy';
             return image;
@@ -910,11 +922,60 @@
          * node in content.body, in document order (decision.thumbnail_is_a_media_node_not_a_
          * canonical_field_20261024) -- purely additive, nothing here narrows that path.
          */
+        function resolveResource(object, id) {
+            var resource = resourcesById[String(id || '')] || null;
+            if (!resource || resource.source || !object) {
+                return resource;
+            }
+            var edges = deliveryRelationships.filter(function (edge) {
+                return edge.from_id === object.id && edge.to_id === resource.id;
+            });
+            if (edges.length !== 1 || !edges[0].deliverySource || !worldBaseUrl) {
+                return resource;
+            }
+            try {
+                var url = new URL(edges[0].deliverySource);
+                var world = new URL(worldBaseUrl);
+                if (url.origin === world.origin && !url.username && !url.password
+                    && url.pathname.indexOf(world.pathname.replace(/\/$/, '') + '/world/resources/') === 0) {
+                    return Object.assign({}, resource, {source: url.href, protectedDelivery: true});
+                }
+            } catch (error) {
+                return resource;
+            }
+            return resource;
+        }
+
+        function setMediaSource(element, source, protectedDelivery, afterSource) {
+            if (!protectedDelivery) {
+                protectedMedia.delete(element);
+                element.removeAttribute('crossorigin');
+                element.src = source;
+                if (afterSource) {
+                    afterSource();
+                }
+                return;
+            }
+            element.crossOrigin = 'use-credentials';
+            // Start only after the Dataset's DOM has been committed and painted.
+            window.requestAnimationFrame(function () {
+                window.requestAnimationFrame(function () {
+                    if (element.isConnected && (!element.dataset.mediaSource || element.dataset.mediaSource === source)) {
+                        protectedMedia.add(element);
+                        element.src = source;
+                        if (afterSource) {
+                            afterSource();
+                        }
+                    }
+                });
+            });
+        }
+
         function firstEligibleImageMediaResource(object) {
             var content = object && object.content && typeof object.content === 'object' ? object.content : {};
             var target = content.target && typeof content.target === 'object' ? content.target : null;
             if (target && String(target.kind || '') === 'asset') {
-                var targetResource = resourcesById[String(target.resource_or_object_ref || '')] || null;
+                var targetResource = resolveResource(object, target.resource_or_object_ref);
                 if (targetResource) {
                     return targetResource;
                 }
@@ -924,7 +985,7 @@
             if (!node) {
                 return null;
             }
-            return resourcesById[String(node.resource_or_object_ref || '')] || null;
+            return resolveResource(object, node.resource_or_object_ref);
         }
 
         function firstImageMediaNode(nodes) {
@@ -1537,7 +1598,7 @@
                     });
                     element = section;
                 } else if (kind === 'media') {
-                    element = documentMedia(node, panelId);
+                    element = documentMedia(node, panelId, object);
                 } else if (kind === 'group') {
                     var group = document.createElement('div');
                     group.className = presentationLayoutClass('web-document__group', node);
@@ -1652,9 +1713,9 @@
          * itself, which would let interpreted source content (html.md) point this Runtime at
          * an arbitrary, unvetted URL.
          */
-        function documentMedia(node, panelId) {
+        function documentMedia(node, panelId, object) {
             var kind = String(node.kind || '');
-            var resource = resourcesById[String(node.resource_or_object_ref || '')] || null;
+            var resource = resolveResource(object, node.resource_or_object_ref);
             var source = resource ? common.text(resource.source, '') : '';
             if (source === '') {
                 return null;
@@ -1662,13 +1723,13 @@
             if (kind === 'image') {
                 var image = document.createElement('img');
                 image.className = 'web-document__image';
-                image.src = source;
+                setMediaSource(image, source, resource.protectedDelivery);
                 image.alt = common.text(node.alt, '');
                 image.loading = 'lazy';
                 return image;
             }
             if (kind === 'video' || kind === 'audio' || kind === 'embed') {
-                if (String(node.playback || '') === 'native') {
+                if (String(node.playback || '') === 'native' || (resource.protectedDelivery && kind !== 'embed')) {
                     // One element persists per panel (mediaElementsByPanel, declared above)
                     // across that panel's own beats, rather than a fresh one every render --
                     // see README.md, "Native media playback". A beat's content.body carries
@@ -1700,12 +1761,20 @@
                     // source is a genuine no-op, never a restart.
                     if (element.dataset.mediaSource !== source) {
                         element.dataset.mediaSource = source;
-                        element.src = source;
+                        if (resource.protectedDelivery && element.hasAttribute('src')) {
+                            element.pause();
+                            element.removeAttribute('src');
+                            element.load();
+                        }
+                        setMediaSource(element, source, resource.protectedDelivery, function () {
+                            applyMediaBehavior(element, node, resource.protectedDelivery ? source : '');
+                        });
+                    } else if (element.hasAttribute('src')) {
+                        applyMediaBehavior(element, node, resource.protectedDelivery ? source : '');
                     }
-                    applyMediaBehavior(element, node);
                     return element;
                 }
-                return embedFrame(source, node.aspect);
+                return resource.protectedDelivery ? null : embedFrame(source, node.aspect);
             }
             return null;
         }
@@ -1724,7 +1793,7 @@
          * not yet triggered) still leaves a fully controllable player -- never a broken or
          * missing one.
          */
-        function applyMediaBehavior(element, node) {
+        function applyMediaBehavior(element, node, contextSource) {
             var behavior = node && typeof node.behavior === 'object' ? node.behavior : null;
             if (!behavior) {
                 return;
@@ -1733,7 +1802,7 @@
             if (behavior.autoplay !== true) {
                 return;
             }
-            var key = String(node.resource_or_object_ref || '');
+            var key = contextSource || String(node.resource_or_object_ref || '');
             if (key === '' || autoplayedMediaKeys[key]) {
                 return;
             }

@@ -107,7 +107,8 @@
                     id: String(relationship.id || ''),
                     type: String(relationship.type || 'relationship'),
                     from_id: String(relationship.source || content.source || ''),
-                    to_id: String(relationship.target || content.target || '')
+                    to_id: String(relationship.target || content.target || ''),
+                    deliverySource: relationship.type === 'resource.delivery_authority' ? common.text(content.source, '') : ''
                 };
             }).filter(function (relationship) {
                 return relationship.id !== '' && relationship.from_id !== '' && relationship.to_id !== '';

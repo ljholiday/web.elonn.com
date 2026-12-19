@@ -610,12 +610,12 @@ $checks = [
     // Behavior). Pins that autoplay is tracked per referenced Resource/Object id so a fresh
     // render of the same still-true request never restarts playback, and that loop is simply
     // reapplied every render with no such tracking (idempotent, no retrigger risk).
-    'A media node\'s own behavior.autoplay fires once per referenced media on transition; behavior.loop is reapplied every render with no tracking needed' =>
-        str_contains($webRenderer, 'function applyMediaBehavior(element, node)')
+    'A media node\'s own behavior.autoplay fires once per referenced media context on transition; behavior.loop is reapplied every render with no tracking needed' =>
+        str_contains($webRenderer, 'function applyMediaBehavior(element, node, contextSource)')
         && str_contains($webRenderer, 'element.loop = behavior.loop === true;')
         && str_contains($webRenderer, 'if (key === \'\' || autoplayedMediaKeys[key]) {')
         && str_contains($webRenderer, 'autoplayedMediaKeys[key] = true;')
-        && str_contains($webRenderer, 'applyMediaBehavior(element, node);'),
+        && str_contains($webRenderer, 'applyMediaBehavior(element, node, resource.protectedDelivery ? source :'),
     'Legacy runtime vocabulary is quarantined outside the new app' => !contains_any($template . $scripts . $readme, [
         'surface_runtime',
         'field_runtime',

@@ -592,6 +592,35 @@ for (const title of ['Canonical media title', '']) {
     !!summaryBodyEl && summaryBodyEl.textContent === 'A'.repeat(200));
 }
 
+// Protected shared media starts only after render, using the enclosing Object's URL.
+{
+  const queue = [];
+  context.window.requestAnimationFrame = callback => queue.push(callback);
+  const objects = ['a', 'b'].map(id => ({
+    id, type: 'test.object', title: id.toUpperCase(), name: '', summary: '', description: '',
+    content: {body: [{node: 'media', kind: 'image', resource_or_object_ref: 'shared'}]},
+    resources: ['shared'], actions: []
+  }));
+  const url = id => 'https://world.elonn.local/world/resources/shared/relationships/' + id;
+  const dataset = baseDataset({
+    objects,
+    resources: [{id: 'shared', type: 'image', content: {label: 'Shared image'}}],
+    relationships: objects.map(({id}) => ({id: id + '-edge', type: 'resource.delivery_authority', source: id, target: 'shared', content: {source: url(id)}})),
+    placements: objects.map(({id}) => ({id: id + '-placement', type: 'carry', content: {object: id}}))
+  });
+  const panels = objects.map(({id}) => ({id: 'panel-' + id, objectId: id, x: 0, y: 0, width: 320, height: 200, z: 1, collapsed: false}));
+  const image = id => rootEl.querySelector('[data-carry-panel-id="panel-' + id + '"] .web-document__image');
+  renderer.render(sceneFrom(dataset, panels));
+  const a = image('a');
+  const b = image('b');
+  check('Protected image URLs are unset when the Dataset is first rendered', a && b && !a.hasAttribute('src') && !b.hasAttribute('src'));
+  while (queue.length) queue.shift()();
+  check('Each Object loads the shared image using its own World URL and session', a && b && a.src === url('a')
+    && b.src === url('b') && a.crossOrigin === 'use-credentials' && b.crossOrigin === 'use-credentials');
+  renderer.render(sceneFrom(baseDataset({}), []));
+  check('Removing protected media cancels its source', !a.hasAttribute('src') && !b.hasAttribute('src'));
+}
+
 checks.forEach((c) => console.log((c.passed ? 'PASS' : 'FAIL') + ': ' + c.label));
 if (checks.some((c) => !c.passed)) process.exit(1);
 JS;

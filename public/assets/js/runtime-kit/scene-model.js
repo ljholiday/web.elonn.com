@@ -52,6 +52,9 @@
                 // already do against their own flat resource maps. A media reference is never
                 // required to also appear in its owning Object's own `resources[]` ref list.
                 resourcesById: allResourcesById(state),
+                deliveryRelationships: common.sectionItems(state.dataset.relationships).filter(function (edge) {
+                    return edge.type === 'resource.delivery_authority';
+                }),
                 related: selectedObject ? relatedObjects(state, selectedObject.id) : [],
                 status: statusRows(state),
                 content: worldContent(state)
